@@ -43,6 +43,8 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertic
 .chip.alt::before{content:"\21BB  ";opacity:.6}
 select,textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 textarea{min-height:52px;resize:vertical}
+.credit{flex-basis:100%;text-align:center;font-size:12px;color:var(--quiet)}
+.credit a{color:inherit}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 .btn{border:0;border-radius:10px;padding:11px 18px;font:600 15px/1 inherit;cursor:pointer}
 .primary{background:var(--brand);color:#fff}.ghost{background:var(--chip);color:var(--ink)}
@@ -85,10 +87,13 @@ textarea{min-height:52px;resize:vertical}
   <button class="btn primary" id="copy">Copy my changes</button>
   <button class="btn ghost" id="approve">Approve</button>
   <button class="btn ghost" id="reset">Undo all</button>
+  <span class="credit">Reels plugin by <a href="https://www.instagram.com/kennyjahng/" target="_blank" rel="noopener">@kennyjahng</a> for The Builder Collective · <a href="https://www.thebuildercollective.ai" target="_blank" rel="noopener">thebuildercollective.ai</a></span>
 </div>
 <div class="toast" id="toast"></div>
 <script>
 const D = __DATA__;
+function padForBar(){document.body.style.paddingBottom=(document.querySelector('.bar').offsetHeight+16)+'px';}
+addEventListener('resize',padForBar);addEventListener('load',padForBar);
 document.documentElement.style.setProperty('--brand', D.brand);
 const KEY = 'reels-sb-' + D.project + '-v' + D.version;
 const FX = Object.fromEntries(D.effects.map(e => [e.id, e]));

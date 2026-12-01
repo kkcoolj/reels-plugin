@@ -2,7 +2,7 @@
 
 Drop a raw phone video in your Reels inbox, type `/reels:edit`, and get a captioned vertical reel. You approve a storyboard before anything renders.
 
-Built for Content Engine Day, Playbook 06 (The Builder Collective).
+Made by Kenny Jahng for The Builder Collective, a community for founders and operators putting AI to work. Built for Content Engine Day, Playbook 06. Learn more at https://www.thebuildercollective.ai.
 
 ## Install
 
@@ -32,6 +32,8 @@ Your Reels folder (`~/Reels` on Mac, `C:\Users\<you>\Reels` on Windows):
 - `finished`: final reels and upload copies
 - `done-raw`: raw videos after their reel is finished
 
-## Credits
+## Acknowledgements
 
-Speech to text: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) through sherpa-onnx (Apache 2.0). Video: FFmpeg. Behind-head captions: Google MediaPipe (Apache 2.0). Captions: Inter (SIL Open Font License). Python: uv (Apache 2.0 or MIT).
+Created by Kenny Jahng for The Builder Collective (https://www.thebuildercollective.ai) and built for Content Engine Day on December 2, 2026, hosted by Kenny Jahng and Michael Lukaszewski.
+
+The Reels plugin runs on open-source work: speech to text by NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) through sherpa-onnx (Apache 2.0), video by FFmpeg, behind-head captions by Google MediaPipe (Apache 2.0), captions set in Inter (SIL Open Font License 1.1), and Python by uv (Apache 2.0 or MIT). Thank you to every maintainer.

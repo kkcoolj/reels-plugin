@@ -360,7 +360,8 @@ def main():
         say("NOT READY  failed: " + ", ".join(failed) + ". Fix the lines above, then run setup again.")
         sys.exit(1)
     say(f"READY  Reels folder: {HOME}  (drop raw videos in {HOME / 'inbox'})")
-    say("Credits: speech recognition by NVIDIA Parakeet (CC BY 4.0) through sherpa-onnx; captions set in Inter.")
+    say("Credits: the Reels plugin by Kenny Jahng for The Builder Collective (https://www.thebuildercollective.ai). "
+        "Speech recognition by NVIDIA Parakeet (CC BY 4.0) through sherpa-onnx; captions set in Inter.")
 
 
 if __name__ == "__main__":
