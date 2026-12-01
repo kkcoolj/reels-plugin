@@ -1,0 +1,10 @@
+{
+  "id": "none",
+  "name": "Straight cut",
+  "kind": "move",
+  "roles": [
+    "any"
+  ],
+  "what": "No move. The picture just changes.",
+  "sound": "none"
+}

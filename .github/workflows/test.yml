@@ -1,0 +1,26 @@
+name: setup and smoke test
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      REELS_HOME: ${{ github.workspace }}/ReelsTest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup (Mac and Linux)
+        if: runner.os != 'Windows'
+        run: bash plugins/reels/skills/reels/setup/setup.sh
+      - name: Setup (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File plugins\reels\skills\reels\setup\setup.ps1
+      - name: Smoke test
+        shell: bash
+        run: |
+          PY=$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['REELS_HOME'],'.tools','tools.json')))['python'])" 2>/dev/null || python -c "import json,os;print(json.load(open(os.path.join(os.environ['REELS_HOME'],'.tools','tools.json')))['python'])")
+          "$PY" tests/smoke.py

@@ -1,0 +1,11 @@
+{
+  "id": "behind-head",
+  "name": "Caption behind head",
+  "kind": "caption",
+  "roles": [
+    "any"
+  ],
+  "what": "The bottom of the word tucks behind your head and follows it.",
+  "sound": "none",
+  "needs": "segmentation"
+}

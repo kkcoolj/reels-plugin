@@ -1,0 +1,13 @@
+{
+  "id": "white-flash",
+  "name": "White flash",
+  "kind": "move",
+  "roles": [
+    "key"
+  ],
+  "what": "A white frame hits right before a key line.",
+  "sound": "hit",
+  "settings": {
+    "frames": 4
+  }
+}

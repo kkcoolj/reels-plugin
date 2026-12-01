@@ -1,0 +1,16 @@
+{
+  "name": "content-engine",
+  "owner": {
+    "name": "Kenny Jahng"
+  },
+  "metadata": {
+    "description": "Content Engine Day plugins from The Builder Collective"
+  },
+  "plugins": [
+    {
+      "name": "reels",
+      "source": "./plugins/reels",
+      "description": "Drop a raw phone video in your Reels inbox and get a captioned vertical reel, approved on a storyboard before anything renders."
+    }
+  ]
+}

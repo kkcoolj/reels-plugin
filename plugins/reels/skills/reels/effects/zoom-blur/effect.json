@@ -1,0 +1,15 @@
+{
+  "id": "zoom-blur",
+  "name": "Zoom blur",
+  "kind": "move",
+  "roles": [
+    "topic",
+    "hook"
+  ],
+  "what": "A fast push with radial blur that opens a new topic.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 8,
+    "scale": 1.35
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "long-word-shrink",
+  "name": "Long word shrink",
+  "kind": "caption",
+  "roles": [
+    "any"
+  ],
+  "what": "A long word shrinks to fit the width. Always on.",
+  "sound": "none",
+  "automatic": true
+}

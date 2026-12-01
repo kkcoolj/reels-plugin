@@ -1,0 +1,16 @@
+{
+  "id": "screen-shake",
+  "name": "Screen shake",
+  "kind": "move",
+  "roles": [
+    "key",
+    "hook",
+    "cta"
+  ],
+  "what": "A short camera shake on a punchy word.",
+  "sound": "hit",
+  "settings": {
+    "frames": 9,
+    "pixels": 18
+  }
+}

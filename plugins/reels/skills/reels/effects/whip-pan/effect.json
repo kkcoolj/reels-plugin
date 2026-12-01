@@ -1,0 +1,14 @@
+{
+  "id": "whip-pan",
+  "name": "Whip pan",
+  "kind": "move",
+  "roles": [
+    "topic",
+    "point"
+  ],
+  "what": "The next shot slides in from the side with motion blur.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 7
+  }
+}

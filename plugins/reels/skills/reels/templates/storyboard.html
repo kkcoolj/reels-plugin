@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storyboard: __TITLE__</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1b1b1f;--quiet:#5d5d66;--line:#e2e0da;--chip:#efede8;--brand:#7B4FD6;--ok:#1f7a4d;--warn:#a15c00}
+@media (prefers-color-scheme:dark){:root{--bg:#141417;--card:#1e1e23;--ink:#f1f0ec;--quiet:#a9a8b2;--line:#33333b;--chip:#2a2a31}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+header{padding:24px 20px 8px;max-width:1280px;margin:0 auto}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--quiet)}
+section{max-width:1280px;margin:0 auto;padding:8px 20px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.needs{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:12px 16px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;max-width:1280px;margin:0 auto;padding:12px 20px 120px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card.changed{border-color:var(--brand);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 35%,transparent)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px}
+.num{font-weight:800;font-size:18px}
+.role{font-size:12px;text-transform:uppercase;letter-spacing:.06em;background:var(--chip);padding:3px 8px;border-radius:99px;color:var(--quiet)}
+.frame{position:relative;aspect-ratio:9/16;max-height:420px;margin:0 14px;border-radius:10px;overflow:hidden;background:#000}
+.frame img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%}
+.frame .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.cap{position:absolute;left:6%;right:6%;text-align:center;font:900 30px/1 Inter,"Arial Black",sans-serif;color:#fff;text-transform:uppercase;
+  -webkit-text-stroke:1.5px #000;paint-order:stroke fill;text-shadow:0 2px 0 #000}
+.cap.above{top:9%}.cap.behind{top:17%}
+.cap .on{color:var(--brand)}
+.cap small{display:block;font:600 11px/1.2 -apple-system,sans-serif;-webkit-text-stroke:0;text-shadow:none;color:#fff;opacity:.85;margin-top:6px}
+.meta{padding:10px 14px;font-size:13px;color:var(--quiet)}
+.words{color:var(--ink);font-size:14px;margin:6px 0}
+.why{font-style:italic}
+.row{padding:4px 14px 8px}
+.label{font-size:12px;font-weight:600;color:var(--quiet);margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:5px 10px;font-size:13px;cursor:pointer}
+.chip.sel{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.chip.alt::before{content:"\21BB  ";opacity:.6}
+select,textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+textarea{min-height:52px;resize:vertical}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:11px 18px;font:600 15px/1 inherit;cursor:pointer}
+.primary{background:var(--brand);color:#fff}.ghost{background:var(--chip);color:var(--ink)}
+.count{color:var(--quiet)}
+#out{display:none;max-width:900px;margin:0 auto}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+/* effect previews, played on the beat's own still */
+@keyframes punch{0%,45%{transform:scale(1)}50%,100%{transform:scale(1.15)}}
+@keyframes zblur{0%{transform:scale(1);filter:blur(0)}35%{transform:scale(1.35);filter:blur(6px)}70%,100%{transform:scale(1);filter:blur(0)}}
+@keyframes whip{0%{transform:translateX(0);filter:blur(0)}30%{transform:translateX(-60%);filter:blur(8px)}31%{transform:translateX(60%);filter:blur(8px)}65%,100%{transform:translateX(0);filter:blur(0)}}
+@keyframes flash{0%,40%{opacity:0}45%{opacity:1}70%,100%{opacity:0}}
+@keyframes shake{0%,100%{transform:translate(0,0)}10%{transform:translate(-6px,4px)}20%{transform:translate(7px,-5px)}30%{transform:translate(-5px,-4px)}40%{transform:translate(5px,5px)}50%{transform:translate(-3px,2px)}60%{transform:translate(2px,-2px)}70%{transform:translate(0,0)}}
+.fx-punch-in img{animation:punch 1.4s ease-out infinite}
+.fx-zoom-blur img{animation:zblur 1.2s ease-in-out infinite}
+.fx-whip-pan img{animation:whip 1.2s ease-in-out infinite}
+.fx-white-flash .flash{animation:flash 1.2s linear infinite}
+.fx-screen-shake img{animation:shake .7s linear infinite}
+.zoomed img{transform:scale(1.15)}
+@media (prefers-reduced-motion:reduce){.frame img,.frame .flash{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="sub" id="sub"></div>
+</header>
+<section id="needs"></section>
+<section>
+  <details><summary id="cutsum">Cut plan</summary><div id="cuts"></div></details>
+  <details><summary>How to use this page</summary>
+    <p>Each card is one beat of the reel. Hover or tap a move to preview it on that beat's still. Click a different move, caption spot, zoom or sound to change it, or type a note. Changed cards get a colored border.</p>
+    <p>When you're done, press <b>Copy my changes</b> and paste them into Claude. Claude applies them and builds the next version. When everything looks right, press <b>Approve</b>, which copies the word APPROVED for you to paste. Nothing renders until then.</p>
+  </details>
+</section>
+<div class="grid" id="grid"></div>
+<section><textarea id="out" readonly></textarea></section>
+<div class="bar">
+  <span class="count" id="count">No changes yet</span>
+  <button class="btn primary" id="copy">Copy my changes</button>
+  <button class="btn ghost" id="approve">Approve</button>
+  <button class="btn ghost" id="reset">Undo all</button>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const D = __DATA__;
+document.documentElement.style.setProperty('--brand', D.brand);
+const KEY = 'reels-sb-' + D.project + '-v' + D.version;
+const FX = Object.fromEntries(D.effects.map(e => [e.id, e]));
+const name = id => (FX[id] ? FX[id].name : id);
+let changes = {};
+try { changes = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { changes = {}; }
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(changes)); } catch (e) {} };
+
+document.getElementById('title').textContent = D.title;
+document.getElementById('sub').textContent = 'Storyboard version ' + D.version + ' · ' + D.cards.length + ' beats · ' + D.lengths[0] + ' raw, ' + D.lengths[1] + ' after cuts';
+if (D.needs && D.needs.length) {
+  const n = document.getElementById('needs');
+  n.innerHTML = '<div class="needs"><b>What I need from you</b><ul>' + D.needs.map(x => '<li></li>').join('') + '</ul></div>';
+  n.querySelectorAll('li').forEach((li, i) => li.textContent = D.needs[i]);
+}
+document.getElementById('cutsum').textContent = 'Cut plan: ' + D.cuts.length + ' cuts, ' + D.lengths[0] + ' to ' + D.lengths[1];
+const ct = document.createElement('table');
+ct.innerHTML = '<tr><th>Cut</th><th>In</th><th>Out</th><th>Removes</th><th>Why</th></tr>';
+D.cuts.forEach(c => { const tr = ct.insertRow(); [c.n, c.in, c.out, c.removes, c.why].forEach((v, i) => { tr.insertCell().textContent = (i === 1 || i === 2) ? Number(v).toFixed(2) + 's' : (v ?? ''); }); });
+document.getElementById('cuts').appendChild(ct);
+
+function cur(c, k) { return (changes[c.n] && k in changes[c.n]) ? changes[c.n][k] : c[k]; }
+function set(c, k, v) {
+  changes[c.n] = changes[c.n] || {};
+  if (v === c[k] || (k === 'note' && !v)) delete changes[c.n][k]; else changes[c.n][k] = v;
+  if (!Object.keys(changes[c.n]).length) delete changes[c.n];
+  persist(); render();
+}
+function chipRow(label, opts, value, onPick, previewFrame) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = '<div class="label"></div><div class="chips"></div>';
+  row.firstChild.textContent = label;
+  opts.forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (o.id === value ? ' sel' : '') + (o.alt ? ' alt' : '');
+    b.textContent = o.label; b.title = o.title || '';
+    b.onclick = () => onPick(o.id);
+    if (previewFrame) {
+      const on = () => { previewFrame.className = 'frame fx-' + o.id; };
+      const off = () => { previewFrame.className = 'frame' + (cur(previewFrame._c, 'zoom') ? ' zoomed' : ''); };
+      b.onmouseenter = on; b.onmouseleave = off; b.onfocus = on; b.onblur = off;
+    }
+    row.lastChild.appendChild(b);
+  });
+  return row;
+}
+function render() {
+  const g = document.getElementById('grid'); g.innerHTML = '';
+  D.cards.forEach(c => {
+    const card = document.createElement('div'); card.className = 'card' + (changes[c.n] ? ' changed' : '');
+    const tr = cur(c, 'transition'), pl = cur(c, 'placement'), zm = cur(c, 'zoom'), snd = cur(c, 'sound');
+    card.innerHTML = '<div class="top"><span class="num"></span><span class="role"></span></div>' +
+      '<div class="frame"><img alt=""><div class="flash"></div><div class="cap"></div></div>' +
+      '<div class="meta"><div class="tc"></div><div class="words"></div><div class="why"></div></div>';
+    card.querySelector('.num').textContent = 'Beat ' + c.n;
+    card.querySelector('.role').textContent = c.role;
+    const fr = card.querySelector('.frame'); fr._c = c;
+    fr.className = 'frame' + (zm ? ' zoomed' : '');
+    card.querySelector('img').src = c.still;
+    const cap = card.querySelector('.cap'); cap.classList.add(pl);
+    const first = c.captions[0] || [];
+    first.forEach((w, i) => { const s = document.createElement('span'); s.textContent = (i ? ' ' : '') + w.w; if (w.e || i === 0) s.className = 'on'; cap.appendChild(s); });
+    const sm = document.createElement('small');
+    sm.textContent = c.captions.map(g => g.map(w => w.e ? '[' + w.w + ']' : w.w).join(' ')).join(' / ');
+    cap.appendChild(sm);
+    card.querySelector('.tc').textContent = 'Edited ' + c.edit[0] + ' to ' + c.edit[1] + ' (' + c.len + 's) · raw ' + c.src[0] + ' to ' + c.src[1];
+    card.querySelector('.words').textContent = '"' + c.words + '"';
+    card.querySelector('.why').textContent = c.why || '';
+    const moveOpts = [{ id: c.transition, label: name(c.transition), title: (FX[c.transition] || {}).what }]
+      .concat(c.alts.transition.map(id => ({ id, label: name(id), alt: true, title: (FX[id] || {}).what })));
+    if (!moveOpts.some(o => o.id === tr)) moveOpts.push({ id: tr, label: name(tr) });
+    card.appendChild(chipRow('Move into this beat (hover to preview)', moveOpts, tr, v => set(c, 'transition', v), fr));
+    const plOpts = [{ id: 'above', label: 'Above head' }].concat(D.segmentation ? [{ id: 'behind', label: 'Behind head' }] : []);
+    card.appendChild(chipRow('Caption', plOpts, pl, v => set(c, 'placement', v)));
+    card.appendChild(chipRow('Zoom for the whole beat', [{ id: false, label: 'Off' }, { id: true, label: 'Close' }], zm, v => set(c, 'zoom', v)));
+    card.appendChild(chipRow('Sound', D.sounds.map(s => ({ id: s, label: s.replace('-', ' ') })), snd, v => set(c, 'sound', v)));
+    const nr = document.createElement('div'); nr.className = 'row';
+    nr.innerHTML = '<div class="label">Note for Claude</div><textarea placeholder="caption should read..., highlight GROW, cut this beat..."></textarea>';
+    const ta = nr.querySelector('textarea'); ta.value = cur(c, 'note') || '';
+    ta.onchange = () => set(c, 'note', ta.value.trim());
+    card.appendChild(nr);
+    g.appendChild(card);
+  });
+  const n = Object.keys(changes).length;
+  document.getElementById('count').textContent = n ? n + ' beat' + (n > 1 ? 's' : '') + ' changed' : 'No changes yet';
+}
+function changeText() {
+  const lines = ['Storyboard v' + D.version + ' changes for ' + D.project + ':'];
+  Object.keys(changes).map(Number).sort((a, b) => a - b).forEach(n => {
+    const c = D.cards.find(x => x.n === n), ch = changes[n];
+    if (ch.transition !== undefined) lines.push('beat ' + n + ': move ' + name(c.transition) + ' -> ' + name(ch.transition));
+    if (ch.placement !== undefined) lines.push('beat ' + n + ': caption ' + c.placement + ' head -> ' + ch.placement + ' head');
+    if (ch.zoom !== undefined) lines.push('beat ' + n + ': zoom ' + (ch.zoom ? 'on' : 'off'));
+    if (ch.sound !== undefined) lines.push('beat ' + n + ': sound ' + c.sound + ' -> ' + ch.sound);
+    if (ch.note) lines.push('beat ' + n + ': ' + ch.note);
+  });
+  return lines.join('\n');
+}
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); }
+async function copy(text, msg) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); }
+  const out = document.getElementById('out');
+  if (!ok) { out.style.display = 'block'; out.value = text; out.select(); toast('Select the text below and copy it'); return; }
+  toast(msg);
+}
+document.getElementById('copy').onclick = () => {
+  if (!Object.keys(changes).length) { toast('No changes yet. Press Approve if it all looks right.'); return; }
+  copy(changeText(), 'Copied. Paste it into Claude.');
+};
+document.getElementById('approve').onclick = () => {
+  if (Object.keys(changes).length && !confirm('You have changes on this page. Approve without them?')) return;
+  copy('APPROVED', 'Copied APPROVED. Paste it into Claude to render.');
+};
+document.getElementById('reset').onclick = () => { changes = {}; persist(); render(); };
+render();
+</script>
+</body>
+</html>

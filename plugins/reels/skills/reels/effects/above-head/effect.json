@@ -1,0 +1,10 @@
+{
+  "id": "above-head",
+  "name": "Caption above head",
+  "kind": "caption",
+  "roles": [
+    "any"
+  ],
+  "what": "One or two words above your head, the spoken word in your brand color.",
+  "sound": "none"
+}

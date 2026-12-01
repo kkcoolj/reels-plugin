@@ -1,0 +1,15 @@
+{
+  "id": "punch-in",
+  "name": "Punch-in zoom",
+  "kind": "move",
+  "roles": [
+    "any",
+    "point",
+    "key"
+  ],
+  "what": "The shot jumps between normal and close framing at the cut.",
+  "sound": "none",
+  "settings": {
+    "scale": 1.15
+  }
+}
