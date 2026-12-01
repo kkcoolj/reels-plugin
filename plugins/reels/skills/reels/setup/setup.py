@@ -24,7 +24,7 @@ import time
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 WIN = os.name == "nt"
 EXE = ".exe" if WIN else ""
 

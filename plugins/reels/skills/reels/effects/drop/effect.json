@@ -1,0 +1,15 @@
+{
+  "id": "drop",
+  "name": "Drop",
+  "kind": "move",
+  "roles": [
+    "key",
+    "cta"
+  ],
+  "what": "The new shot falls in from the top and lands with a bounce.",
+  "sound": "hit",
+  "settings": {
+    "frames": 6,
+    "bounce_frames": 9
+  }
+}

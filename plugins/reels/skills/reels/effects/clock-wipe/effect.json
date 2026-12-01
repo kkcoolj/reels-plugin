@@ -1,0 +1,14 @@
+{
+  "id": "clock-wipe",
+  "name": "Clock wipe",
+  "kind": "move",
+  "roles": [
+    "topic",
+    "point"
+  ],
+  "what": "A hand sweeps round from twelve o'clock and wipes in the new shot.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 12
+  }
+}

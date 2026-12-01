@@ -78,26 +78,27 @@ Goal: `REELS/STYLE.md` (for people) and `REELS/style.json` (for the engine).
 
 ```json
 {"title": "Christmas Eve invite check", "version": 1, "needs": [],
- "beats": [{"n": 1, "role": "hook", "in": 0.0, "out": 3.4, "transition": "none", "placement": "above",
+ "beats": [{"n": 1, "role": "hook", "in": 0.0, "out": 3.4, "transition": "none", "look": "none", "placement": "above",
             "zoom": false, "sound": "none", "emphasis": ["NEIGHBOR"], "why": "Open clean so the question carries it"}]}
 ```
 
    - Beats tile the edited video with no gaps: beat 1 starts at 0, each `in` equals the previous `out`, the last `out` is the edited length. Split at sentence or idea boundaries, usually 5 to 9 beats for a 30 to 60 second reel, each 2 to 6 seconds.
    - `role`: hook (first beat), point, topic (a new idea starts), key (the line they must remember), cta (the ask, usually last).
-   - `transition`: the style default for that role, unless the content argues for another move. `none` on the hook is often strongest. Never the same move three beats in a row.
+   - `transition`: the style default for that role, unless the content argues for another move. `none` on the hook is often strongest. Never the same move three beats in a row. The moves (ids from `SKILL/effects`, kind "move"): `none`, `punch-in`, `zoom-blur`, `whip-pan`, `white-flash`, `screen-shake`, `spin`, `push`, `drop`, `reveal`, `iris`, `blinds`, `barn-doors`, `clock-wipe`. Use the bigger ones (spin, drop, the four shape wipes iris, blinds, barn-doors, clock-wipe) on at most two or three beats, where a new idea starts or a key line arrives. A reel that changes effect on every beat feels busy.
+   - `look`: `none` on most beats. A look holds for the whole beat: `film-look` for a story or a reflective line, `bw-punch` for the one line they must remember, `rack-focus` when they talk about focus or attention, or to set them apart from the room. At most two beats with a look, never two in a row.
    - `placement`: `behind` (caption tucked behind the head) on one or two beats that deserve weight, only when `segmentation` is true. Otherwise `above`.
    - `zoom`: true on the key beat and at most one more.
-   - `sound`: whoosh on whip-pan and zoom-blur beats, hit on white-flash and screen-shake, music-drop to cut the beat out under a key line, music-returns right after it. Otherwise none.
+   - `sound`: whoosh on whip-pan, zoom-blur, spin, push, reveal and the four shape wipes; hit on white-flash, screen-shake, drop and the bw-punch look (the drop's hit plays when the shot lands); music-drop to cut the beat out under a key line, music-returns right after it. Otherwise none. Each effect's `sound` in its effect.json is the default pairing.
    - `emphasis`: one or two words per beat that get the brand color.
    - `why`: one plain line the person will read on the card.
    - `needs`: anything you could not decide that they should look at (a word the transcript may have misheard, a take you were unsure about).
-   Then run `"$PY" "SKILL/engine/storyboard.py" "REELS/projects/<name>"`. It opens the storyboard page and prints a summary table. Paste the table into the chat, give the page's full path, and tell them: hover a card to preview each move, click a chip to swap it, add a note, then press **Copy my changes** and paste here, or press **Approve**.
+   Then run `"$PY" "SKILL/engine/storyboard.py" "REELS/projects/<name>"`. It opens the storyboard page and prints a summary table. Paste the table into the chat, give the page's full path, and tell them: hover a card to preview each move and look, click a chip to swap it (or pick any move from the full list), add a note, then press **Copy my changes** and paste here, or press **Approve**.
 
 **Stop here.** Wait for their reply.
 
 ### Changes to the storyboard
 
-They paste lines like `beat 3: move Zoom blur -> Whip pan` or a note. Apply each change to `beats.json` (and run autocut.py again with new `--drop` values if a note asks for a different cut, then cutcheck, then shift the beat times to the new edit), raise `version` by 1, run `storyboard.py` again, and paste the new table. Report one line per change saying what it now is. If a change could not be made, say which and why before the rest.
+They paste lines like `beat 3: move Zoom blur -> Whip pan`, `beat 5: look Natural -> Film look` or a note. Apply each change to `beats.json` (and run autocut.py again with new `--drop` values if a note asks for a different cut, then cutcheck, then shift the beat times to the new edit), raise `version` by 1, run `storyboard.py` again, and paste the new table. Report one line per change saying what it now is. If a change could not be made, say which and why before the rest.
 
 When they type APPROVED (or paste it), run `"$PY" "SKILL/engine/approve.py" "REELS/projects/<name>"` and go to Render.
 
@@ -118,7 +119,7 @@ When they type APPROVED (or paste it), run `"$PY" "SKILL/engine/approve.py" "REE
 
 ## Effects catalog
 
-`SKILL/effects/<id>/effect.json` holds each effect: `id`, `name`, `kind` (move or caption), `roles` it suits, `what` it looks like in one line, `sound` it pairs with, `settings`, `needs` (for example segmentation) and `automatic` (applied by the engine, never chosen). The storyboard offers the catalog moves as alternatives on every beat. Effects the person saves later go in `REELS/my-effects/<id>/effect.json` and show up on the storyboard marked as theirs.
+`SKILL/effects/<id>/effect.json` holds each effect: `id`, `name`, `kind` (move, look or caption), `roles` it suits, `what` it looks like in one line, `sound` it pairs with, `settings`, `needs` (for example segmentation), `better_with` (works without it, looks best with it) and `automatic` (applied by the engine, never chosen). The catalog holds 20 effects: 14 moves, 3 looks and 3 caption effects. The storyboard offers three alternative moves on every beat, every move in a full list, and every look. Effects the person saves later go in `REELS/my-effects/<id>/effect.json` and show up on the storyboard marked as theirs.
 
 ## When something goes wrong
 

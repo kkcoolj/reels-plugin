@@ -1,6 +1,6 @@
 {
   "name": "reels",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Raw talking-head video in, captioned 9:16 reel out. Inbox folder, storyboard with effect alternatives, preview, final render. Works on Mac and Windows. Made by Kenny Jahng for The Builder Collective: https://www.thebuildercollective.ai",
   "author": {
     "name": "Kenny Jahng",

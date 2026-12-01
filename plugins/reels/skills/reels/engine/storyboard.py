@@ -9,9 +9,10 @@ Prints the summary table to paste into the chat.
 beats.json:
   {"title": "...", "version": 1, "needs": ["..."],
    "beats": [{"n": 1, "role": "hook", "in": 0.0, "out": 3.4,          # seconds in the EDITED video
-              "transition": "none", "placement": "above", "zoom": false, "sound": "none",
+              "transition": "none", "look": "none", "placement": "above", "zoom": false, "sound": "none",
               "emphasis": ["NEIGHBOR"], "why": "one line on the choice"}]}
-roles: hook, point, topic, key, cta.  transition: an effect id of kind "move".  placement: above | behind.
+roles: hook, point, topic, key, cta.  transition: an effect id of kind "move".  look: none or an effect id of kind
+"look" (it holds for the whole beat).  placement: above | behind.
 sound: none | whoosh | hit | music-drop | music-returns
 """
 import argparse
@@ -50,6 +51,10 @@ def alternatives(beat, cat, seg_ok):
     return {"transition": alt_moves, "placement": [p for p in placements if p != beat.get("placement", "above")]}
 
 
+def kind_of(cat, eid):
+    return next((e["kind"] for e in cat if e["id"] == eid), None)
+
+
 def still(src, t, out):
     run([ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", src, "-frames:v", "1",
          "-vf", "scale=360:-2", "-q:v", "4", out])
@@ -70,15 +75,16 @@ def main():
     seg_ok = bool(tools().get("segmentation"))
     keeps = keep_segments(plan)
     cat = catalog()
-    ids = {e["id"] for e in cat}
     version = int(beats_doc.get("version", 1))
     (proj / "stills").mkdir(exist_ok=True)
 
     cards, problems = [], []
     for b in beats_doc["beats"]:
         n = b["n"]
-        if b.get("transition", "none") not in ids:
-            problems.append(f"beat {n}: unknown transition {b.get('transition')}")
+        if kind_of(cat, b.get("transition", "none")) != "move":
+            problems.append(f"beat {n}: unknown move {b.get('transition')}")
+        if b.get("look", "none") != "none" and kind_of(cat, b.get("look")) != "look":
+            problems.append(f"beat {n}: unknown look {b.get('look')}")
         if b.get("placement") == "behind" and not seg_ok:
             b["placement"] = "above"
         bw = [w for w in words if b["in"] - 0.01 <= (w["start"] + w["end"]) / 2 < b["out"] + 0.01]
@@ -93,7 +99,8 @@ def main():
             "len": round(b["out"] - b["in"], 1),
             "words": " ".join(x["word"] for x in bw),
             "captions": groups,
-            "transition": b.get("transition", "none"), "placement": b.get("placement", "above"),
+            "transition": b.get("transition", "none"), "look": b.get("look", "none"),
+            "placement": b.get("placement", "above"),
             "zoom": bool(b.get("zoom")), "sound": b.get("sound", "none"), "why": b.get("why", ""),
             "alts": alternatives(b, cat, seg_ok),
             "still": still(plan["source"], mid, proj / "stills" / f"beat{n:02d}.jpg"),
@@ -119,13 +126,16 @@ def main():
     save(proj / "state.json", state)
 
     print(f"STORYBOARD v{version}  {out}")
-    print("| Beat | Edited | Words | Caption look | Move in | Zoom | Sound |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| Beat | Edited | Words | Caption | Move in | Look | Zoom | Sound |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     names = {e["id"]: e["name"] for e in cat}
+    names["none"] = "Straight cut"
     for c in cards:
         w = c["words"] if len(c["words"]) < 48 else c["words"][:45] + "..."
         print(f"| {c['n']} | {c['edit'][0]}-{c['edit'][1]} | {w} | {c['placement']} head | "
-              f"{names.get(c['transition'], c['transition'])} | {'on' if c['zoom'] else 'off'} | {c['sound']} |")
+              f"{names.get(c['transition'], c['transition'])} | "
+              f"{'Natural' if c['look'] == 'none' else names.get(c['look'], c['look'])} | "
+              f"{'on' if c['zoom'] else 'off'} | {c['sound']} |")
     if not seg_ok:
         print("NOTE  Behind-head captions are off on this computer (MediaPipe did not install), so every caption sits above the head.")
     for p in problems:

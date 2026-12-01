@@ -1,0 +1,14 @@
+{
+  "id": "push",
+  "name": "Push",
+  "kind": "move",
+  "roles": [
+    "point",
+    "topic"
+  ],
+  "what": "The new shot slides in from the right and pushes the old one off.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 8
+  }
+}

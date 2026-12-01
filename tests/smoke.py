@@ -43,4 +43,27 @@ step(PY, ENGINE / "storyboard.py", proj, "--no-open")
 step(PY, ENGINE / "approve.py", proj)
 step(PY, ENGINE / "render.py", proj, "--preview", "--no-open")
 assert (proj / "preview.mp4").stat().st_size > 50_000
+
+# Every move and every look in the catalog, one beat each, in one more preview render
+cat = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((ENGINE.parent / "effects").glob("*/effect.json"))]
+moves = [e["id"] for e in cat if e["kind"] == "move"]
+looks = [e["id"] for e in cat if e["kind"] == "look"]
+assert len(moves) == 14 and len(looks) == 3, (moves, looks)
+n = len(moves)
+beats = []
+for i, mv in enumerate(moves):
+    beats.append({"n": i + 1, "role": "point", "in": L * i / n, "out": L * (i + 1) / n, "transition": mv,
+                  "look": looks[i % len(looks)] if i < 2 * len(looks) else "none",
+                  "placement": "behind" if i % 4 == 1 else "above", "zoom": i % 5 == 4,
+                  "sound": ["none", "whoosh", "hit"][i % 3], "why": "test"})
+(proj / "beats.json").write_text(json.dumps({"title": "Smoke test all effects", "version": 2, "beats": beats}))
+print(":: storyboard with every effect", flush=True)
+r = subprocess.run([str(PY), str(ENGINE / "storyboard.py"), str(proj), "--no-open"], capture_output=True, text=True)
+print(r.stdout[-1500:], r.stderr[-1500:])
+if r.returncode or "PROBLEM" in r.stdout:
+    sys.exit("SMOKE FAIL at storyboard with every effect")
+step(PY, ENGINE / "approve.py", proj)
+(proj / "preview.mp4").unlink()
+step(PY, ENGINE / "render.py", proj, "--preview", "--no-open")
+assert (proj / "preview.mp4").stat().st_size > 50_000
 print("SMOKE OK", flush=True)

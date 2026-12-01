@@ -4,8 +4,11 @@
   python render.py <project> --final        1080x1920, plus an upload copy under 50 MB, both in Reels/finished
 
 Reads cutplan.json, edit_words.json, beats.json, and the Reels folder's style.json. Everything happens in one pass:
-FFmpeg cuts and scales the raw video and pipes frames here; this script moves the camera, draws the captions,
-tucks them behind the head (MediaPipe), and pipes the frames back to FFmpeg with the mixed sound.
+FFmpeg cuts and scales the raw video and pipes frames here; this script moves the camera, plays the transitions,
+grades the looks, draws the captions, tucks them behind the head (MediaPipe), and pipes the frames back to FFmpeg
+with the mixed sound.
+
+Effect timing is counted in frames at 30 fps, so a move lasts the same time in a 30 or 60 fps video.
 """
 import argparse
 import math
@@ -25,6 +28,11 @@ import cv2  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 AR = 48000
+TB = 30.0           # effect frames are counted at 30 fps
+# Transitions that show the last picture of the outgoing beat while the new one comes in, and their length in frames
+HELD = {"push": 8, "drop": 6, "reveal": 9, "iris": 10, "blinds": 10, "barn-doors": 9, "clock-wipe": 12}
+DROP_BOUNCE = 9     # frames of settle after the drop lands
+SFX_DELAY = {"drop": HELD["drop"] / TB}   # the hit plays when the shot lands
 
 
 # ------------------------------------------------------------------ helpers
@@ -38,6 +46,11 @@ def hex_rgb(h, default=(123, 79, 214)):
 
 def ease_out(x):
     return 1 - (1 - x) ** 3
+
+
+def ease_in_out(x):
+    x = min(1.0, max(0.0, x))
+    return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
 
 
 def beat_at(beats, t):
@@ -179,7 +192,7 @@ def build_audio(proj, plan, keeps, words, beats, style, dur):
         if kind not in ("whoosh", "hit"):
             continue
         clip, peak = sfx(kind, seed=b["n"])
-        at = int((b["in"] - peak) * AR)
+        at = int((b["in"] + SFX_DELAY.get(b.get("transition"), 0.0) - peak) * AR)
         s0 = max(0, at)
         seg = mix[s0:s0 + len(clip) - (s0 - at)]
         seg += clip[s0 - at: s0 - at + len(seg)] * 0.35
@@ -272,52 +285,88 @@ class Captions:
 
 # ------------------------------------------------------------------ camera
 def camera(t, beat, prev_beat, next_beat, fps, W, H):
-    """Scale, shift x, shift y, blur kind, blur amount, flash (0..1) for this moment."""
-    scale = 1.15 if beat.get("zoom") else 1.0
-    dx = dy = 0.0
-    blur, blur_amt, flash = None, 0.0, 0.0
+    """How the camera sits at this moment: scale, shift, turn, blur and flash."""
+    cam = {"scale": 1.15 if beat.get("zoom") else 1.0, "dx": 0.0, "dy": 0.0, "rot": 0.0,
+           "blur": None, "amt": 0.0, "flash": 0.0}
     since = t - beat["in"]
     until_next = (next_beat["in"] - t) if next_beat else 1e9
-    f_since, f_until = since * fps, until_next * fps
+    f_since, f_until = since * TB, until_next * TB
     tr = beat.get("transition", "none")
     ntr = next_beat.get("transition", "none") if next_beat else "none"
+    look = beat.get("look", "none")
+    px = W / 1080
     if tr == "punch-in" and f_since < 6:
-        scale *= 1 + 0.06 * (1 - ease_out(f_since / 6))
+        cam["scale"] *= 1 + 0.06 * (1 - ease_out(f_since / 6))
     if tr == "zoom-blur" and f_since < 8:
         k = 1 - ease_out(f_since / 8)
-        scale *= 1 + 0.35 * k
-        blur, blur_amt = "zoom", k
+        cam["scale"] *= 1 + 0.35 * k
+        cam["blur"], cam["amt"] = "zoom", k
     if ntr == "zoom-blur" and f_until < 4:
         k = 1 - f_until / 4
-        scale *= 1 + 0.25 * k
-        blur, blur_amt = "zoom", k * 0.7
+        cam["scale"] *= 1 + 0.25 * k
+        cam["blur"], cam["amt"] = "zoom", k * 0.7
     if tr == "whip-pan" and f_since < 6:
         k = 1 - ease_out(f_since / 6)
-        dx += W * 0.6 * k
-        blur, blur_amt = "h", k
+        cam["dx"] += W * 0.6 * k
+        cam["blur"], cam["amt"] = "h", k
     if ntr == "whip-pan" and f_until < 4:
         k = 1 - f_until / 4
-        dx -= W * 0.6 * k
-        blur, blur_amt = "h", k
+        cam["dx"] -= W * 0.6 * k
+        cam["blur"], cam["amt"] = "h", k
     if ntr == "white-flash" and f_until <= 2:
-        flash = max(flash, (0.55, 1.0, 0.9)[int(max(0, min(2, 2 - f_until)))])
+        cam["flash"] = max(cam["flash"], (0.55, 1.0, 0.9)[int(max(0, min(2, 2 - f_until)))])
     if tr == "white-flash" and f_since < 4:
-        flash = max(flash, (0.85, 0.5, 0.25, 0.1)[int(f_since)])
+        cam["flash"] = max(cam["flash"], (0.85, 0.5, 0.25, 0.1)[int(f_since)])
     if tr == "screen-shake" and f_since < 9:
         k = 1 - f_since / 9
-        amp = 18 * W / 1080 * k
-        dx += amp * math.sin(f_since * 2.7)
-        dy += amp * math.cos(f_since * 3.9)
-        scale *= 1.04
-    return scale, dx, dy, blur, blur_amt, flash
+        amp = 18 * px * k
+        cam["dx"] += amp * math.sin(f_since * 2.7)
+        cam["dy"] += amp * math.cos(f_since * 3.9)
+        cam["scale"] *= 1.04
+    if tr == "spin" and f_since < 8:                 # the new shot turns in from 30 degrees
+        k = 1 - ease_out(f_since / 8)
+        cam["rot"] += 30 * k
+        cam["scale"] *= 1 + 0.3 * k
+        cam["blur"], cam["amt"] = "spin", k
+    if ntr == "spin" and f_until < 4:                # the old shot starts the turn
+        k = 1 - f_until / 4
+        cam["rot"] -= 12 * k
+        cam["scale"] *= 1 + 0.12 * k
+        cam["blur"], cam["amt"] = "spin", k * 0.6
+    if tr == "drop" and HELD["drop"] <= f_since < HELD["drop"] + DROP_BOUNCE:   # the landing settles
+        v = f_since - HELD["drop"]
+        cam["dy"] += H * 0.028 * math.exp(-0.45 * v) * math.sin(1.5 * v)
+        cam["scale"] *= 1.03
+    if tr == "reveal" and f_since < HELD["reveal"]:  # the new shot settles as the old one lifts away
+        cam["scale"] *= 1 + 0.08 * (1 - ease_out(f_since / HELD["reveal"]))
+    if look == "bw-punch":                           # punch in and hold closer
+        cam["scale"] *= 1.08 * (1 + 0.05 * (1 - ease_out(f_since / 4)) if f_since < 4 else 1.0)
+    if look == "film-look":                          # a little gate weave, moving 24 times a second
+        n = int(t * 24)
+        cam["dx"] += 1.6 * px * math.sin(n * 1.7)
+        cam["dy"] += 1.2 * px * math.sin(n * 2.3 + 1.0)
+        cam["scale"] *= 1.01
+    return cam
+
+
+def _warp(frame, scale, rot, dx, dy, W, H):
+    M = cv2.getRotationMatrix2D((W / 2, H * 0.42), rot, scale)
+    M[0, 2] += dx
+    M[1, 2] += dy
+    return cv2.warpAffine(frame, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
 
 def apply_camera(frame, cam, W, H):
-    scale, dx, dy, blur, amt, flash = cam
-    if scale != 1.0 or dx or dy:
-        cx, cy = W / 2, H * 0.42
-        M = np.float32([[scale, 0, cx - scale * cx + dx], [0, scale, cy - scale * cy + dy]])
-        frame = cv2.warpAffine(frame, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    scale, dx, dy, rot = cam["scale"], cam["dx"], cam["dy"], cam["rot"]
+    blur, amt, flash = cam["blur"], cam["amt"], cam["flash"]
+    if blur == "spin" and amt > 0.05:
+        acc = np.zeros(frame.shape, np.float32)
+        spread = 5.0 * amt
+        for s in (-1.5, -0.5, 0.5, 1.5):
+            acc += _warp(frame, scale, rot + s * spread, dx, dy, W, H)
+        frame = (acc / 4).astype(np.uint8)
+    elif scale != 1.0 or dx or dy or rot:
+        frame = _warp(frame, scale, rot, dx, dy, W, H)
     if blur == "h" and amt > 0.05:
         k = max(3, int(W * 0.12 * amt) | 1)
         frame = cv2.blur(frame, (k, 1))
@@ -332,6 +381,154 @@ def apply_camera(frame, cam, W, H):
     if flash > 0:
         frame = cv2.addWeighted(frame, 1 - flash, np.full_like(frame, 255), flash, 0)
     return frame
+
+
+# ------------------------------------------------------------------ looks
+class Looks:
+    """Whole-beat color looks: film look, black and white punch, rack focus."""
+
+    def __init__(self, W, H):
+        self.W, self.H = W, H
+        v = np.arange(256, dtype=np.float32) / 255
+        s = 0.5 - 0.5 * np.cos(np.pi * v)
+        c = 0.55 * v + 0.45 * s                     # deeper blacks, brighter highlights
+        sh, hi = (1 - c) ** 2, c ** 2
+        lut = np.stack([c - 0.07 * sh + 0.09 * hi,   # red: warm highlights
+                        c + 0.03 * sh + 0.02 * hi,
+                        c + 0.10 * sh - 0.10 * hi], axis=1)   # blue: teal shadows
+        self.film_lut = (np.clip(lut, 0, 1) * 255).astype(np.uint8).reshape(1, 256, 3)
+        bw = np.clip((v - 0.5) * 1.45 + 0.5, 0, 1)
+        bw = 0.5 - 0.5 * np.cos(np.pi * bw)
+        self.bw_lut = (bw * 255).astype(np.uint8)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        r2 = ((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H * 0.45) / (H * 0.62)) ** 2
+        self.vignette = np.clip(1 - 0.55 * r2, 0.35, 1).astype(np.float32)[..., None]
+        rng = np.random.default_rng(11)
+        self.grain = [cv2.GaussianBlur(rng.normal(0, 9, (H, W)).astype(np.float32), (0, 0), 0.7)[..., None]
+                      for _ in range(4)]
+        self.ellipse = np.clip(1.6 - 1.6 * (((xx - W / 2) / (W * 0.36)) ** 2 + ((yy - H * 0.55) / (H * 0.42)) ** 2),
+                               0, 1).astype(np.float32)
+        del xx, yy, r2
+
+    def soft(self, frame, strength):
+        k = 6
+        small = cv2.resize(frame, (self.W // k, self.H // k), interpolation=cv2.INTER_AREA)
+        small = cv2.GaussianBlur(small, (0, 0), 2.2 * strength + 0.3)
+        return cv2.resize(small, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+
+    def apply(self, frame, look, t, since, mask):
+        if look == "film-look":
+            g = cv2.LUT(frame, self.film_lut).astype(np.float32)
+            luma = g.mean(axis=2, keepdims=True)
+            g = (g * 0.8 + luma * 0.2) * self.vignette + self.grain[int(t * 24) % 4]   # a little less color
+            return np.clip(g, 0, 255).astype(np.uint8)
+        if look == "bw-punch":
+            gray = cv2.LUT(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), self.bw_lut)
+            return cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
+        if look == "rack-focus":
+            k = ease_in_out(since * TB / 12)            # focus pulls from the room to you over 12 frames
+            subj = mask if mask is not None else self.ellipse
+            subj = np.clip((subj - 0.3) / 0.4, 0, 1)
+            w = (subj * (1 - k) * 0.85 + (1 - subj) * k)[..., None]
+            blurred = self.soft(frame, 1.0).astype(np.float32)
+            return (frame.astype(np.float32) * (1 - w) + blurred * w).astype(np.uint8)
+        return frame
+
+
+# ------------------------------------------------------------------ transitions
+class Wipes:
+    """Transitions that need the last picture of the outgoing beat: push, drop, reveal and four shape wipes."""
+
+    def __init__(self, W, H, brand):
+        self.W, self.H, self.brand = W, H, tuple(int(c) for c in brand)
+        self.line = max(3, int(W / 180))
+        self.cx, self.cy = W / 2, H * 0.40
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        self.dist = np.hypot(xx - self.cx, yy - self.cy)
+        self.rmax = float(self.dist.max())
+        self.angle = (np.arctan2(xx - self.cx, -(yy - self.cy)) % (2 * np.pi)) / (2 * np.pi)
+        del xx, yy
+
+    def compose(self, kind, old, new, f):
+        W, H, L, brand = self.W, self.H, self.line, self.brand
+        n = HELD[kind]
+        p = min(1.0, max(0.0, f / n))
+        if kind == "push":                       # the new shot pushes the old one off to the left
+            e = ease_in_out(p)
+            s = int(round(e * W))
+            out = np.empty_like(new)
+            out[:, :W - s] = old[:, s:]
+            out[:, W - s:] = new[:, :s]
+            kb = int(W * 0.07 * math.sin(math.pi * e)) | 1
+            return cv2.blur(out, (kb, 1)) if kb > 3 else out
+        if kind == "drop":                       # the new shot falls in from the top and lands
+            y = int(round(H * (1 - p * p)))      # gravity: starts slow, lands fast
+            out = old.copy()
+            if y < H:
+                part = new[y:]
+                kb = int(H * 0.05 * p) | 1
+                if kb > 3:
+                    part = cv2.blur(part, (1, kb))
+                out[: H - y] = part
+                cv2.line(out, (0, H - y), (W, H - y), brand, L)
+            return out
+        if kind == "reveal":                     # the old shot lifts off the top like a curtain
+            e = ease_in_out(p)
+            s = int(round(e * H))
+            out = new.copy()
+            if s < H:
+                band = min(int(H * 0.05), s)
+                if band > 0:                     # a soft shadow under the lifting edge
+                    sh = np.linspace(0.55, 1.0, band, dtype=np.float32)[:, None, None]
+                    out[H - s: H - s + band] = (out[H - s: H - s + band] * sh).astype(np.uint8)
+                part = old[s:]
+                kb = int(H * 0.05 * math.sin(math.pi * e)) | 1
+                if kb > 3:
+                    part = cv2.blur(part, (1, kb))
+                out[: H - s] = part
+            return out
+        dim = cv2.convertScaleAbs(old, alpha=0.5)
+        if kind == "iris":                       # a circle opens from your face
+            r = ease_out(p) * (self.rmax + L)
+            out = np.where((self.dist < r)[..., None], new, dim)
+            cv2.circle(out, (int(self.cx), int(self.cy)), int(r), brand, L, cv2.LINE_AA)
+            return out
+        if kind == "blinds":                     # eight slats open one after another
+            rows = np.zeros(H, bool)
+            sh = H / 8
+            edges = []
+            for s in range(8):
+                ps = ease_out(min(1.0, max(0.0, (f - s * 0.55) / 5.5)))
+                top = int(s * sh)
+                bot = int(top + ps * sh)
+                rows[top:bot] = True
+                if 0 < ps < 1:
+                    edges.append(bot)
+            out = np.where(rows[:, None, None], new, dim)
+            for y in edges:
+                cv2.line(out, (0, y), (W, y), brand, L)
+            return out
+        if kind == "barn-doors":                 # the old shot splits down the middle and swings open
+            e = ease_in_out(p)
+            s = int(round(e * W / 2))
+            out = new.copy()
+            h = W // 2
+            out[:, : h - s] = old[:, s:h]
+            out[:, h + s:] = old[:, h: W - s]
+            if s < h:
+                cv2.line(out, (h - s, 0), (h - s, H), brand, L)
+                cv2.line(out, (h + s, 0), (h + s, H), brand, L)
+            return out
+        if kind == "clock-wipe":                 # a hand sweeps round from twelve o'clock
+            e = ease_in_out(p)
+            out = np.where((self.angle < e)[..., None], new, dim)
+            if e < 1:
+                a = e * 2 * math.pi
+                x2, y2 = self.cx + math.sin(a) * self.rmax, self.cy - math.cos(a) * self.rmax
+                cv2.line(out, (int(self.cx), int(self.cy)), (int(x2), int(y2)), brand, L, cv2.LINE_AA)
+                cv2.line(out, (int(self.cx), int(self.cy)), (int(self.cx), 0), brand, L, cv2.LINE_AA)
+            return out
+        return new
 
 
 # ------------------------------------------------------------------ main
@@ -405,10 +602,13 @@ def main():
                             "-movflags", "+faststart", "-shortest", str(tmp_out)], stdin=subprocess.PIPE)
 
     caps = Captions(words, beats, style, W, H, tl["fonts"])
+    looks = Looks(W, H) if any(b.get("look", "none") != "none" for b in beats) else None
+    wipes = Wipes(W, H, caps.brand) if any(b.get("transition") in HELD for b in beats) else None
     head_top = H * 0.30
     fsize = W * H * 3
     i = 0
     last_report = 0
+    last_bi, pic_prev, held = -1, None, None
     while True:
         buf = dec.stdout.read(fsize)
         if len(buf) < fsize:
@@ -419,7 +619,8 @@ def main():
         beat = beats[bi]
         cam = camera(t, beat, beats[bi - 1] if bi else None, beats[bi + 1] if bi + 1 < len(beats) else None, fps, W, H)
         frame = apply_camera(frame, cam, W, H)
-        mask = None
+        look = beat.get("look", "none")
+        mask = subj = None
         if segmenter is not None:
             small = cv2.resize(frame, (256, int(256 * H / W)))
             res = segmenter.process(small)
@@ -432,6 +633,17 @@ def main():
                     head_top += (top - head_top) * 0.25        # smooth so captions do not jitter
                 if seg_on and beat.get("placement") == "behind":
                     mask = cv2.resize(m, (W, H))
+                if look == "rack-focus":
+                    subj = mask if mask is not None else cv2.resize(m, (W, H))
+        if looks is not None and look != "none":
+            frame = looks.apply(frame, look, t, t - beat["in"], subj)
+        if bi != last_bi:                      # a new beat: keep the last picture of the old one for the wipe
+            held, last_bi = pic_prev, bi
+        pic_prev = frame
+        tr = beat.get("transition", "none")
+        f_since = (t - beat["in"]) * TB
+        if wipes is not None and tr in HELD and held is not None and f_since < HELD[tr]:
+            frame = wipes.compose(tr, held, frame, f_since)
         gi, grp = caps.at(t)
         if grp is not None:
             img = caps.image(gi, grp, t)

@@ -1,0 +1,15 @@
+{
+  "id": "spin",
+  "name": "Spin",
+  "kind": "move",
+  "roles": [
+    "topic",
+    "hook"
+  ],
+  "what": "The new shot turns in from an angle with a motion blur.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 8,
+    "degrees": 30
+  }
+}

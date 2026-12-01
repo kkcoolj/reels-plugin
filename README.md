@@ -32,8 +32,22 @@ Your Reels folder (`~/Reels` on Mac, `C:\Users\<you>\Reels` on Windows):
 - `finished`: final reels and upload copies
 - `done-raw`: raw videos after their reel is finished
 
+## Effects
+
+Every beat on the storyboard gets a move in, an optional look and a caption spot. Hover a card to preview an effect, click to swap it.
+
+| Kind | Effects |
+| --- | --- |
+| Moves (14) | Straight cut, Punch-in zoom, Zoom blur, Whip pan, White flash, Screen shake, Spin, Push, Drop, Reveal, Iris, Blinds, Barn doors, Clock wipe |
+| Looks (3) | Film look, Black and white punch, Rack focus |
+| Captions (3) | Above head, Behind head, Long word shrink |
+
+All 20 render in the plugin's own engine, so they need no extra installs.
+
 ## Acknowledgements
 
 Created by Kenny Jahng for The Builder Collective (https://www.thebuildercollective.ai) and built for Content Engine Day on December 2, 2026, hosted by Kenny Jahng and Michael Lukaszewski.
 
 The Reels plugin runs on open-source work: speech to text by NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) through sherpa-onnx (Apache 2.0), video by FFmpeg, behind-head captions by Google MediaPipe (Apache 2.0), captions set in Inter (SIL Open Font License 1.1), and Python by uv (Apache 2.0 or MIT). Thank you to every maintainer.
+
+The inbox, storyboard and effects catalog patterns are inspired by Reel Kit by Justyn Berkovits (MIT License).

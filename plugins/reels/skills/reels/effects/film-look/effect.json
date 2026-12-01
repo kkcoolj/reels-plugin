@@ -1,0 +1,11 @@
+{
+  "id": "film-look",
+  "name": "Film look",
+  "kind": "look",
+  "roles": [
+    "key",
+    "point"
+  ],
+  "what": "The whole beat turns to film: deep blacks, teal shadows, warm highlights, grain and a soft vignette.",
+  "sound": "none"
+}

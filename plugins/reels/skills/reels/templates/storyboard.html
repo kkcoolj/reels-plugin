@@ -26,6 +26,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertic
 .role{font-size:12px;text-transform:uppercase;letter-spacing:.06em;background:var(--chip);padding:3px 8px;border-radius:99px;color:var(--quiet)}
 .frame{position:relative;aspect-ratio:9/16;max-height:420px;margin:0 14px;border-radius:10px;overflow:hidden;background:#000}
 .frame img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 40%}
+.frame .two{position:absolute;inset:0;display:none}
 .frame .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .cap{position:absolute;left:6%;right:6%;text-align:center;font:900 30px/1 Inter,"Arial Black",sans-serif;color:#fff;text-transform:uppercase;
   -webkit-text-stroke:1.5px #000;paint-order:stroke fill;text-shadow:0 2px 0 #000}
@@ -64,6 +65,39 @@ textarea{min-height:52px;resize:vertical}
 .fx-white-flash .flash{animation:flash 1.2s linear infinite}
 .fx-screen-shake img{animation:shake .7s linear infinite}
 .zoomed img{transform:scale(1.15)}
+/* moves added in version 0.2: .two is a second copy of the still, used as the outgoing (or incoming) shot */
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes spin{0%,30%{transform:rotate(0) scale(1);filter:blur(0)}31%{transform:rotate(30deg) scale(1.3);filter:blur(5px)}70%,100%{transform:rotate(0) scale(1);filter:blur(0)}}
+@keyframes pushin{0%,30%{transform:translateX(100%)}70%,100%{transform:translateX(0)}}
+@keyframes pushout{0%,30%{transform:translateX(0)}70%,100%{transform:translateX(-100%)}}
+@keyframes drop{0%,25%{transform:translateY(-100%)}50%{transform:translateY(0)}57%{transform:translateY(4%)}64%{transform:translateY(-1%)}70%,100%{transform:translateY(0)}}
+@keyframes lift{0%,25%{transform:translateY(0)}65%,100%{transform:translateY(-101%)}}
+@keyframes settle{0%,25%{transform:scale(1.08)}70%,100%{transform:scale(1)}}
+@keyframes open{0%,25%{--p:0}75%,100%{--p:1}}
+@keyframes bwp{0%,30%{transform:scale(1);filter:none}31%,100%{transform:scale(1.08);filter:grayscale(1) contrast(1.45)}}
+@keyframes rackroom{0%,20%{filter:blur(0)}70%,100%{filter:blur(4px)}}
+@keyframes rackyou{0%,20%{filter:blur(3px)}70%,100%{filter:blur(0)}}
+.fx-spin .pic{animation:spin 1.3s ease-out infinite}
+.fx-push .pic{animation:pushout 1.4s ease-in-out infinite}
+.fx-push .two{display:block;animation:pushin 1.4s ease-in-out infinite}
+.fx-drop .pic{filter:brightness(.6)}
+.fx-drop .two{display:block;animation:drop 1.4s ease-in infinite}
+.fx-reveal .pic{animation:settle 1.4s ease-out infinite}
+.fx-reveal .two{display:block;filter:brightness(.6);animation:lift 1.4s ease-in-out infinite}
+.fx-iris .two,.fx-blinds .two,.fx-barn-doors .two,.fx-clock-wipe .two{display:block;filter:brightness(.55);animation:open 1.4s ease-in-out infinite}
+.fx-iris .two{-webkit-mask-image:radial-gradient(circle at 50% 40%,transparent calc(var(--p)*95%),#000 calc(var(--p)*95%));mask-image:radial-gradient(circle at 50% 40%,transparent calc(var(--p)*95%),#000 calc(var(--p)*95%))}
+.fx-blinds .two{-webkit-mask-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--p)*12.5%),#000 calc(var(--p)*12.5%) 12.5%);mask-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--p)*12.5%),#000 calc(var(--p)*12.5%) 12.5%)}
+.fx-barn-doors .two{-webkit-mask-image:linear-gradient(to right,#000 calc(50% - var(--p)*50%),transparent calc(50% - var(--p)*50%) calc(50% + var(--p)*50%),#000 calc(50% + var(--p)*50%));mask-image:linear-gradient(to right,#000 calc(50% - var(--p)*50%),transparent calc(50% - var(--p)*50%) calc(50% + var(--p)*50%),#000 calc(50% + var(--p)*50%))}
+.fx-clock-wipe .two{-webkit-mask-image:conic-gradient(from 0deg at 50% 40%,transparent calc(var(--p)*360deg),#000 calc(var(--p)*360deg));mask-image:conic-gradient(from 0deg at 50% 40%,transparent calc(var(--p)*360deg),#000 calc(var(--p)*360deg))}
+/* looks: fx- while hovering a chip, look- while chosen */
+.fx-film-look .pic,.look-film-look .pic{filter:sepia(.22) contrast(1.15) saturate(.9) hue-rotate(-8deg) brightness(.95)}
+.fx-film-look .flash,.look-film-look .flash{opacity:1;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.45))}
+.fx-bw-punch .pic{animation:bwp 1.4s linear infinite}
+.look-bw-punch .pic{transform:scale(1.08);filter:grayscale(1) contrast(1.45)}
+.fx-rack-focus .two,.look-rack-focus .two{display:block;-webkit-mask-image:radial-gradient(ellipse 42% 48% at 50% 60%,#000 55%,transparent 80%);mask-image:radial-gradient(ellipse 42% 48% at 50% 60%,#000 55%,transparent 80%)}
+.fx-rack-focus .pic{animation:rackroom 1.6s ease-in-out infinite}
+.fx-rack-focus .two{animation:rackyou 1.6s ease-in-out infinite}
+.look-rack-focus .pic{filter:blur(4px)}
 @media (prefers-reduced-motion:reduce){.frame img,.frame .flash{animation:none!important}}
 </style>
 </head>
@@ -76,7 +110,7 @@ textarea{min-height:52px;resize:vertical}
 <section>
   <details><summary id="cutsum">Cut plan</summary><div id="cuts"></div></details>
   <details><summary>How to use this page</summary>
-    <p>Each card is one beat of the reel. Hover or tap a move to preview it on that beat's still. Click a different move, caption spot, zoom or sound to change it, or type a note. Changed cards get a colored border.</p>
+    <p>Each card is one beat of the reel. Hover or tap a move or a look to preview it on that beat's still. Click a different move, look, caption spot, zoom or sound to change it, pick any move from the full list, or type a note. Changed cards get a colored border.</p>
     <p>When you're done, press <b>Copy my changes</b> and paste them into Claude. Claude applies them and builds the next version. When everything looks right, press <b>Approve</b>, which copies the word APPROVED for you to paste. Nothing renders until then.</p>
   </details>
 </section>
@@ -98,6 +132,11 @@ document.documentElement.style.setProperty('--brand', D.brand);
 const KEY = 'reels-sb-' + D.project + '-v' + D.version;
 const FX = Object.fromEntries(D.effects.map(e => [e.id, e]));
 const name = id => (FX[id] ? FX[id].name : id);
+const lookName = id => (id === 'none' ? 'Natural' : name(id));
+const MOVES = D.effects.filter(e => e.kind === 'move')
+  .sort((a, b) => (a.id === 'none' ? -1 : b.id === 'none' ? 1 : a.name.localeCompare(b.name)));
+const LOOKS = D.effects.filter(e => e.kind === 'look');
+const baseClass = c => 'frame' + (cur(c, 'zoom') ? ' zoomed' : '') + ' look-' + (cur(c, 'look') || 'none');
 let changes = {};
 try { changes = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { changes = {}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(changes)); } catch (e) {} };
@@ -133,7 +172,7 @@ function chipRow(label, opts, value, onPick, previewFrame) {
     b.onclick = () => onPick(o.id);
     if (previewFrame) {
       const on = () => { previewFrame.className = 'frame fx-' + o.id; };
-      const off = () => { previewFrame.className = 'frame' + (cur(previewFrame._c, 'zoom') ? ' zoomed' : ''); };
+      const off = () => { previewFrame.className = baseClass(previewFrame._c); };
       b.onmouseenter = on; b.onmouseleave = off; b.onfocus = on; b.onblur = off;
     }
     row.lastChild.appendChild(b);
@@ -144,15 +183,15 @@ function render() {
   const g = document.getElementById('grid'); g.innerHTML = '';
   D.cards.forEach(c => {
     const card = document.createElement('div'); card.className = 'card' + (changes[c.n] ? ' changed' : '');
-    const tr = cur(c, 'transition'), pl = cur(c, 'placement'), zm = cur(c, 'zoom'), snd = cur(c, 'sound');
+    const tr = cur(c, 'transition'), lk = cur(c, 'look') || 'none', pl = cur(c, 'placement'), zm = cur(c, 'zoom'), snd = cur(c, 'sound');
     card.innerHTML = '<div class="top"><span class="num"></span><span class="role"></span></div>' +
-      '<div class="frame"><img alt=""><div class="flash"></div><div class="cap"></div></div>' +
+      '<div class="frame"><img class="pic" alt=""><img class="two" alt=""><div class="flash"></div><div class="cap"></div></div>' +
       '<div class="meta"><div class="tc"></div><div class="words"></div><div class="why"></div></div>';
     card.querySelector('.num').textContent = 'Beat ' + c.n;
     card.querySelector('.role').textContent = c.role;
     const fr = card.querySelector('.frame'); fr._c = c;
-    fr.className = 'frame' + (zm ? ' zoomed' : '');
-    card.querySelector('img').src = c.still;
+    fr.className = baseClass(c);
+    card.querySelectorAll('img').forEach(im => { im.src = c.still; });
     const cap = card.querySelector('.cap'); cap.classList.add(pl);
     const first = c.captions[0] || [];
     first.forEach((w, i) => { const s = document.createElement('span'); s.textContent = (i ? ' ' : '') + w.w; if (w.e || i === 0) s.className = 'on'; cap.appendChild(s); });
@@ -166,6 +205,15 @@ function render() {
       .concat(c.alts.transition.map(id => ({ id, label: name(id), alt: true, title: (FX[id] || {}).what })));
     if (!moveOpts.some(o => o.id === tr)) moveOpts.push({ id: tr, label: name(tr) });
     card.appendChild(chipRow('Move into this beat (hover to preview)', moveOpts, tr, v => set(c, 'transition', v), fr));
+    const mr = document.createElement('div'); mr.className = 'row';
+    mr.innerHTML = '<div class="label">Every move</div><select></select>';
+    const sel = mr.querySelector('select');
+    MOVES.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.name + (e.mine ? ' (yours)' : ''); o.title = e.what || ''; if (e.id === tr) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => set(c, 'transition', sel.value);
+    card.appendChild(mr);
+    const lookOpts = [{ id: 'none', label: 'Natural', title: 'The video as it was shot.' }]
+      .concat(LOOKS.map(e => ({ id: e.id, label: e.name, title: e.what })));
+    card.appendChild(chipRow('Look for the whole beat (hover to preview)', lookOpts, lk, v => set(c, 'look', v), fr));
     const plOpts = [{ id: 'above', label: 'Above head' }].concat(D.segmentation ? [{ id: 'behind', label: 'Behind head' }] : []);
     card.appendChild(chipRow('Caption', plOpts, pl, v => set(c, 'placement', v)));
     card.appendChild(chipRow('Zoom for the whole beat', [{ id: false, label: 'Off' }, { id: true, label: 'Close' }], zm, v => set(c, 'zoom', v)));
@@ -185,6 +233,7 @@ function changeText() {
   Object.keys(changes).map(Number).sort((a, b) => a - b).forEach(n => {
     const c = D.cards.find(x => x.n === n), ch = changes[n];
     if (ch.transition !== undefined) lines.push('beat ' + n + ': move ' + name(c.transition) + ' -> ' + name(ch.transition));
+    if (ch.look !== undefined) lines.push('beat ' + n + ': look ' + lookName(c.look || 'none') + ' -> ' + lookName(ch.look));
     if (ch.placement !== undefined) lines.push('beat ' + n + ': caption ' + c.placement + ' head -> ' + ch.placement + ' head');
     if (ch.zoom !== undefined) lines.push('beat ' + n + ': zoom ' + (ch.zoom ? 'on' : 'off'));
     if (ch.sound !== undefined) lines.push('beat ' + n + ': sound ' + c.sound + ' -> ' + ch.sound);

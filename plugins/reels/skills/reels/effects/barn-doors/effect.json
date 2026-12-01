@@ -1,0 +1,14 @@
+{
+  "id": "barn-doors",
+  "name": "Barn doors",
+  "kind": "move",
+  "roles": [
+    "topic",
+    "cta"
+  ],
+  "what": "The old shot splits down the middle and swings open.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 9
+  }
+}

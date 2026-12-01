@@ -1,0 +1,15 @@
+{
+  "id": "blinds",
+  "name": "Blinds",
+  "kind": "move",
+  "roles": [
+    "point",
+    "topic"
+  ],
+  "what": "Eight slats open one after another, top to bottom.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 10,
+    "slats": 8
+  }
+}

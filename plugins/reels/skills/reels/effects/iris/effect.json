@@ -1,0 +1,14 @@
+{
+  "id": "iris",
+  "name": "Iris",
+  "kind": "move",
+  "roles": [
+    "hook",
+    "key"
+  ],
+  "what": "A circle opens from your face, edged in your brand color.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 10
+  }
+}

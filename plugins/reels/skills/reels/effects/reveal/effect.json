@@ -1,0 +1,14 @@
+{
+  "id": "reveal",
+  "name": "Reveal",
+  "kind": "move",
+  "roles": [
+    "topic",
+    "point"
+  ],
+  "what": "The old shot lifts off the top like a curtain and the new one settles in.",
+  "sound": "whoosh",
+  "settings": {
+    "frames": 9
+  }
+}

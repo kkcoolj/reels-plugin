@@ -1,0 +1,15 @@
+{
+  "id": "rack-focus",
+  "name": "Rack focus",
+  "kind": "look",
+  "roles": [
+    "key",
+    "point"
+  ],
+  "what": "Focus pulls from the room to you, and the room behind you goes soft.",
+  "sound": "none",
+  "settings": {
+    "frames": 12
+  },
+  "better_with": "segmentation"
+}

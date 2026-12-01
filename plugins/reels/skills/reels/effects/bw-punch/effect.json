@@ -1,0 +1,13 @@
+{
+  "id": "bw-punch",
+  "name": "Black and white punch",
+  "kind": "look",
+  "roles": [
+    "key"
+  ],
+  "what": "A punch-in as the beat goes to high-contrast black and white.",
+  "sound": "hit",
+  "settings": {
+    "scale": 1.08
+  }
+}
