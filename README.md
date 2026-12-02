@@ -13,7 +13,7 @@ In the Code tab of the Claude desktop app (Mac or Windows):
 /plugin install reels@content-engine
 ```
 
-Then type `/reels:setup`. The first run downloads about 1.2 GB, uses about 3 GB of disk, and takes 5 to 15 minutes. The editing tools, Node.js and HyperFrames install inside your Reels folder. HyperFrames keeps its copy of Chrome in its own cache folder. Setup adds Node.js and HyperFrames to your PATH (a marked block in your shell profile on a Mac, your user PATH on Windows) so new Claude sessions can find them. Quit and reopen Claude if setup asks you to.
+Then type `/reels:setup`. The first run downloads about 1.2 GB, uses about 3 GB of disk, and takes 5 to 15 minutes. The editing tools, Node.js and HyperFrames install inside your Reels folder. Two things go outside it: HyperFrames keeps its copy of Chrome in its own cache folder, and HeyGen's HyperFrames skills go in your Claude skills folder. Setup also adds Node.js and HyperFrames to your PATH (a marked block in your shell profile on a Mac, your user PATH on Windows) so new Claude sessions can find them. Quit and reopen Claude if setup asks you to.
 
 ## Use
 
@@ -48,12 +48,7 @@ All 20 render in the plugin's own engine, so they need no extra installs.
 
 Setup also installs HyperFrames 0.10.6 by HeyGen, which turns HTML animation into MP4 for the promo video playbook, plus Node.js to run it. If the computer already has Node.js 22.19 or newer, setup uses it. HyperFrames renders with the plugin's own FFmpeg.
 
-To give Claude the HyperFrames skills, type these in the Code tab:
-
-```
-/plugin marketplace add heygen-com/hyperframes
-/plugin install hyperframes@hyperframes
-```
+Setup also copies HeyGen's three HyperFrames skills (hyperframes, hyperframes-cli and media-use) from the same release into your Claude skills folder, so Claude knows how to build and render HyperFrames videos with nothing else to install. If you already installed your own copy of one of those skills, setup leaves it alone.
 
 ## Acknowledgements
 

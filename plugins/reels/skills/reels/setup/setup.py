@@ -6,6 +6,7 @@ Puts everything in one folder (default ~/Reels, or $REELS_HOME):
   Reels/.tools/node                             Node.js and HyperFrames, for promo videos (skipped
                                                 when the computer already has Node.js 22.19 or newer)
   Reels/.tools/tools.json                       where each tool lives (read by every other step)
+  ~/.claude/skills/{hyperframes,...}            HeyGen's HyperFrames skills, from the same pinned release
   Reels/TOOLS.md                                the same, for people
 
 Prints one STATUS line per tool, then READY when every required tool passed a real test.
@@ -28,7 +29,7 @@ import time
 import zipfile
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 WIN = os.name == "nt"
 EXE = ".exe" if WIN else ""
 
@@ -441,6 +442,46 @@ def setup_hyperframes(node, mine, ff):
     return info
 
 
+HF_SKILLS_MARK = ".installed-by-reels"
+
+
+def claude_skills_dir():
+    base = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
+    return (Path(base).expanduser() if base else Path.home() / ".claude") / "skills"
+
+
+def setup_hf_skills(pkg, ver):
+    """HeyGen's HyperFrames skills (Apache 2.0), copied from the pinned package so they match its CLI.
+    They go in Claude's personal skills folder. A copy the person installed themselves is left alone."""
+    src = Path(pkg) / "dist" / "skills"
+    names = sorted(d.name for d in src.iterdir() if (d / "SKILL.md").exists()) if src.is_dir() else []
+    if not names:
+        status("hf skills", "-", False, "the HyperFrames package has no skills; run setup again")
+        return [], False
+    dest = claude_skills_dir()
+    fresh, kept = False, []
+    for n in names:
+        d, mark = dest / n, dest / n / HF_SKILLS_MARK
+        if d.exists() and not mark.exists():
+            kept.append(n)
+            continue
+        if mark.exists() and mark.read_text(encoding="utf-8").strip() == ver and (d / "SKILL.md").exists():
+            continue
+        if CHECK_ONLY:
+            continue
+        try:
+            rmtree(d)
+            shutil.copytree(src / n, d)
+            mark.write_text(ver + "\n", encoding="utf-8")
+            fresh = True
+        except Exception as e:  # noqa: BLE001
+            say(f"  Could not copy the {n} skill: {e}")
+    ok = all((dest / n / "SKILL.md").exists() for n in names)
+    note = f"{', '.join(names)} in {dest}" + (f"; kept your own {', '.join(kept)}" if kept else "")
+    status("hf skills", ver, ok, note if ok else "missing; run setup again")
+    return [str(dest / n) for n in names], fresh
+
+
 BLOCK_START = "# >>> reels plugin: Node.js and HyperFrames (added by /reels:setup) >>>"
 BLOCK_END = "# <<< reels plugin <<<"
 
@@ -473,11 +514,13 @@ def windows_shadow_node():
     return None
 
 
-def persist_env(dirs, ff):
+def persist_env(dirs, ff, hf_ver=""):
     """So new terminal and Claude sessions can run node, npx and hyperframes. Returns what changed, for TOOLS.md."""
     values = {}
     if ff.get("ffmpeg") and ff.get("ffprobe"):
         values = {"HYPERFRAMES_FFMPEG_PATH": ff["ffmpeg"], "HYPERFRAMES_FFPROBE_PATH": ff["ffprobe"]}
+    if hf_ver:
+        values["HYPERFRAMES_STANDALONE_CLI_VERSION"] = hf_ver  # the HyperFrames skills run this exact release
     if CHECK_ONLY or not (dirs or values):
         return []
     changed = []
@@ -502,7 +545,7 @@ def persist_env(dirs, ff):
                     winreg.SetValueEx(k, name, 0, winreg.REG_SZ, val)
             res = ctypes.c_ulong()
             ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 0x0002, 5000, ctypes.byref(res))
-            changed.append("your Windows user environment (PATH" + (" and the HyperFrames FFmpeg settings)" if values else ")"))
+            changed.append("your Windows user environment (PATH" + (" and the HyperFrames settings)" if values else ")"))
         except Exception as e:  # noqa: BLE001
             say(f"  Could not update the Windows user PATH: {e}")
         return changed
@@ -637,6 +680,7 @@ def write_tools_md(cfg):
         f"- Behind-head captions (MediaPipe): {'on' if cfg['segmentation'] else 'off on this computer, captions go above the head'}",
         f"- Node.js (for promo videos): `{cfg['node'] or 'missing'}`",
         f"- HyperFrames {cfg['hyperframes_version'] or ''} (promo video renderer, Apache 2.0): `{cfg['hyperframes'] or 'missing'}`",
+        f"- HyperFrames skills by HeyGen (Apache 2.0): {', '.join(f'`{x}`' for x in cfg['hyperframes_skills']) or 'missing'}",
         f"- Added to PATH for new sessions in: {', '.join(cfg['path_changed']) if cfg['path_changed'] else 'nothing changed'}",
         "",
         "Drop raw videos in `inbox/`. Finished reels land in `finished/`.",
@@ -653,7 +697,9 @@ def main():
     setup_fonts()
     node, node_mine = setup_node()
     hf = setup_hyperframes(node, node_mine, ff)
-    path_changed = persist_env(path_dirs(node, node_mine) if hf["hyperframes"] else [], ff)
+    hf_skills, skills_fresh = (setup_hf_skills(hf_package(node_mine), hf["hyperframes_version"])
+                               if hf["hyperframes"] else ([], False))
+    path_changed = persist_env(path_dirs(node, node_mine) if hf["hyperframes"] else [], ff, hf["hyperframes_version"])
     cfg = {
         "version": VERSION,
         "home": str(HOME),
@@ -668,6 +714,7 @@ def main():
         "node_path_dirs": [str(d) for d in path_dirs(node, node_mine)],
         "hyperframes": hf["hyperframes"],
         "hyperframes_version": hf["hyperframes_version"],
+        "hyperframes_skills": hf_skills,
         "path_changed": path_changed,
     }
     if CHECK_ONLY:
@@ -689,16 +736,16 @@ def main():
     if failed:
         say("NOT READY  failed: " + ", ".join(failed) + ". Fix the lines above, then run setup again.")
         sys.exit(1)
-    if any(t in ("node", "hyperframes") and s == "FAIL" for t, _, s, _ in results):
-        say("NOTE  HyperFrames is not ready, so promo videos cannot render yet. Reel editing works. Fix the node and hyperframes lines above, then run setup again.")
+    if any(t in ("node", "hyperframes", "hf skills") and s == "FAIL" for t, _, s, _ in results):
+        say("NOTE  HyperFrames is not ready, so promo videos cannot render yet. Reel editing works. Fix the node, hyperframes and hf skills lines above, then run setup again.")
     elif node_mine and windows_shadow_node():
         exe, v = windows_shadow_node()
         say(f"NOTE  An older Node.js (v{'.'.join(map(str, v))}, {exe.parent}) comes first for every account on this computer, "
             "so new sessions find it before the one in the Reels folder. Promo videos still render through the plugin. "
             "Update Node.js from nodejs.org so the HyperFrames skills can use npx.")
-    elif path_changed and not on_path(path_dirs(node, node_mine)):
+    elif skills_fresh or (path_changed and not on_path(path_dirs(node, node_mine))):
         # Only when the session that ran setup cannot see them yet (first run, or Claude not reopened)
-        say("NOTE  Node.js and HyperFrames were added for new sessions. Quit and reopen Claude so it can find them.")
+        say("NOTE  Node.js, HyperFrames and the HyperFrames skills were added for new sessions. Quit and reopen Claude so it can find them.")
     say(f"READY  Reels folder: {HOME}  (drop raw videos in {HOME / 'inbox'})")
     say("Credits: the Reels plugin by Kenny Jahng for The Builder Collective (https://www.thebuildercollective.ai). "
         "Speech recognition by NVIDIA Parakeet (CC BY 4.0) through sherpa-onnx; captions set in Inter.")

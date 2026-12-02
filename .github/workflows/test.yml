@@ -41,6 +41,9 @@ jobs:
             V=$(hyperframes --version | tail -1); echo "hyperframes: $V"; [ "$V" = "$PIN" ]
             V=$(npx --yes hyperframes --version | tail -1); echo "npx hyperframes: $V"; [ "$V" = "$PIN" ]
             [ -x "$HYPERFRAMES_FFMPEG_PATH" ] && [ -x "$HYPERFRAMES_FFPROBE_PATH" ]
+            for n in hyperframes hyperframes-cli media-use; do [ -f "$HOME/.claude/skills/$n/SKILL.md" ] || { echo "FAIL: skill $n missing"; exit 1; }; done
+            mkdir -p "$HOME/hfproj" && cd "$HOME/hfproj"
+            V=$(node "$HOME/.claude/skills/hyperframes/scripts/plugin-cli.mjs" --version | tail -1); echo "skill launcher: $V"; [ "$V" = "$PIN" ]
             echo "NEW SESSION OK"'
       - name: A new session finds Node.js and HyperFrames (Windows)
         if: runner.os == 'Windows'
@@ -58,7 +61,7 @@ jobs:
           if (Test-Path "$HOME\.npmrc") { Rename-Item "$HOME\.npmrc" "$HOME\.npmrc.runner" }
           'npx: ' + ((Get-Command npx -All).Source -join ', ')
           'npm prefix: ' + (npm config get prefix)
-          foreach ($n in 'HYPERFRAMES_FFMPEG_PATH', 'HYPERFRAMES_FFPROBE_PATH') { Set-Item "env:$n" ([Environment]::GetEnvironmentVariable($n, 'User')) }
+          foreach ($n in 'HYPERFRAMES_FFMPEG_PATH', 'HYPERFRAMES_FFPROBE_PATH', 'HYPERFRAMES_STANDALONE_CLI_VERSION') { Set-Item "env:$n" ([Environment]::GetEnvironmentVariable($n, 'User')) }
           $node = (Get-Command node).Source; "node: $node"
           if ($node -notlike '*ReelsTest*') { throw 'node is not the copy in the Reels folder' }
           node --version
@@ -67,4 +70,9 @@ jobs:
           $v = (npx --yes hyperframes --version | Select-Object -Last 1).Trim(); "npx hyperframes: $v"
           if ($v -ne $pin) { throw "npx hyperframes $v, expected $pin" }
           if (-not (Test-Path $env:HYPERFRAMES_FFMPEG_PATH) -or -not (Test-Path $env:HYPERFRAMES_FFPROBE_PATH)) { throw 'HyperFrames FFmpeg settings missing' }
+          $skills = Join-Path $HOME '.claude\skills'
+          foreach ($n in 'hyperframes', 'hyperframes-cli', 'media-use') { if (-not (Test-Path (Join-Path $skills "$n\SKILL.md"))) { throw "skill $n missing" } }
+          New-Item -ItemType Directory -Force (Join-Path $HOME 'hfproj') | Out-Null; Set-Location (Join-Path $HOME 'hfproj')
+          $v = (node (Join-Path $skills 'hyperframes\scripts\plugin-cli.mjs') --version | Select-Object -Last 1).Trim(); "skill launcher: $v"
+          if ($v -ne $pin) { throw "skill launcher $v, expected $pin" }
           'NEW SESSION OK'
