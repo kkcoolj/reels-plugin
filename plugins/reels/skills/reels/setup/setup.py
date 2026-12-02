@@ -3,6 +3,8 @@
 Puts everything in one folder (default ~/Reels, or $REELS_HOME):
   Reels/inbox, projects, finished, done-raw     the creator's folders
   Reels/.tools/{bin,venv,models,fonts}          the editing tools
+  Reels/.tools/node                             Node.js and HyperFrames, for promo videos (skipped
+                                                when the computer already has Node.js 22.19 or newer)
   Reels/.tools/tools.json                       where each tool lives (read by every other step)
   Reels/TOOLS.md                                the same, for people
 
@@ -12,9 +14,11 @@ Run again any time: it only fetches what is missing.
   python setup.py --check    test only, install nothing
 """
 import gzip
+import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -24,7 +28,7 @@ import time
 import zipfile
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 WIN = os.name == "nt"
 EXE = ".exe" if WIN else ""
 
@@ -48,6 +52,12 @@ PACKAGES = [
     "sherpa-onnx==2.0.3",
     "yt-dlp",
 ]
+NODE_LTS = "v26.14.0"      # nodejs.org LTS build: macOS 13.5 or newer, Windows 10 or newer
+NODE_OLD_MAC = "v22.23.5"  # for Macs on macOS 11 to 13.4
+NODE_MIN = (22, 19, 0)     # HyperFrames needs Node.js 22.19 or newer
+HYPERFRAMES = "0.10.6"     # pinned: the version the Mac, Windows and Linux tests passed with
+NODE_DIR = TOOLS / "node"
+HF_PREFIX = TOOLS / "npm"  # where HyperFrames goes when the computer already had its own Node.js
 MEDIAPIPE = "mediapipe==0.10.14"   # also brings OpenCV (opencv-contrib-python)
 OPENCV_FALLBACK = "opencv-python-headless>=4.9,<4.11"
 
@@ -213,6 +223,313 @@ def setup_fonts():
     z.unlink()
 
 
+# ---------------------------------------------------------------- Node.js and HyperFrames (promo videos)
+def rmtree(path):
+    def fix(func, p, _exc):
+        os.chmod(p, 0o700)
+        func(p)
+    if Path(path).exists():
+        shutil.rmtree(path, onerror=fix)
+
+
+def parse_version(text):
+    nums = re.findall(r"\d+", text or "")
+    return tuple(int(n) for n in nums[:3]) if len(nums) >= 3 else None
+
+
+def node_exe(folder):
+    return folder / "node.exe" if WIN else folder / "bin" / "node"
+
+
+def node_version(path):
+    try:
+        r = run([path, "--version"], timeout=30)
+        return parse_version(r.stdout) if r.returncode == 0 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def node_dist():
+    sysname, mach = platform.system(), platform.machine().lower()
+    arm = mach in ("arm64", "aarch64")
+    if sysname == "Darwin":
+        mac = parse_version(platform.mac_ver()[0] + ".0.0") or (0, 0, 0)
+        ver = NODE_OLD_MAC if mac[:2] < (13, 5) else NODE_LTS
+        return ver, f"node-{ver}-darwin-{'arm64' if arm else 'x64'}.tar.xz"
+    if sysname == "Windows":
+        return NODE_LTS, f"node-{NODE_LTS}-win-x64.zip"   # runs on Windows ARM through emulation
+    if sysname == "Linux":
+        return NODE_LTS, f"node-{NODE_LTS}-linux-{'arm64' if arm else 'x64'}.tar.xz"
+    return None, None
+
+
+def install_node():
+    """The official build from nodejs.org, checked against its published checksum, unpacked into the Reels folder."""
+    ver, name = node_dist()
+    if not name:
+        return False
+    base = f"https://nodejs.org/dist/{ver}/"
+    sums = TOOLS / "node-SHASUMS256.txt"
+    if not download(base + "SHASUMS256.txt", sums, "the Node.js checksums"):
+        return False
+    want = next((l.split()[0] for l in sums.read_text().splitlines() if l.split()[-1:] == [name]), None)
+    sums.unlink()
+    archive = TOOLS / name
+    if not download(base + name, archive, f"Node.js {ver}", "about 30 to 40 MB"):
+        return False
+    h = hashlib.sha256()
+    with open(archive, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    if not want or h.hexdigest() != want:
+        archive.unlink()
+        say("FAIL  The Node.js download did not match its checksum. Check the internet connection and run setup again.")
+        return False
+    say("Unpacking Node.js ...")
+    tmp = TOOLS / "node-unpack"
+    rmtree(tmp)
+    tmp.mkdir(parents=True)
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(tmp)
+    else:
+        with tarfile.open(archive, "r:xz") as t:
+            try:
+                t.extractall(tmp, filter="data")
+            except TypeError:
+                t.extractall(tmp)
+    archive.unlink()
+    rmtree(NODE_DIR)
+    (tmp / name.replace(".tar.xz", "").replace(".zip", "")).replace(NODE_DIR)
+    rmtree(tmp)
+    if platform.system() == "Darwin":
+        subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(NODE_DIR)], capture_output=True)
+    return True
+
+
+def setup_node():
+    """Use a Node.js 22.19+ that is already here (ours first, then the computer's). Otherwise fetch ours."""
+    ours = node_exe(NODE_DIR)
+    found = []
+    if ours.exists():
+        found.append((ours, True))
+    # REELS_OWN_NODE=1 skips the computer's Node.js (the tests use it to check the path most attendees take)
+    system = None if os.environ.get("REELS_OWN_NODE") == "1" else shutil.which("node")
+    if system and not (ours.exists() and Path(system).resolve() == ours.resolve()):
+        found.append((Path(system), False))
+    for path, mine in found:
+        v = node_version(path)
+        if v and v >= NODE_MIN:
+            status("node", "v" + ".".join(map(str, v)), True,
+                   "in the Reels folder" if mine else f"already on this computer ({path})")
+            return path, mine
+    if not CHECK_ONLY and install_node():
+        v = node_version(ours)
+        if v and v >= NODE_MIN:
+            status("node", "v" + ".".join(map(str, v)), True, "installed in the Reels folder")
+            return ours, True
+    status("node", "-", False, "Node.js 22.19 or newer is missing; run setup again")
+    return None, False
+
+
+def npm_cli(node):
+    """npm's own script, run with the chosen node. Works the same on Mac, Windows and Linux."""
+    node = Path(node)
+    for c in (node.parent / "node_modules/npm/bin/npm-cli.js",                 # Windows layout
+              node.resolve().parent.parent / "lib/node_modules/npm/bin/npm-cli.js"):  # Mac and Linux layout
+        if c.exists():
+            return [node, c]
+    npm = shutil.which("npm", path=str(node.parent) + os.pathsep + os.environ.get("PATH", ""))
+    return [npm] if npm else None
+
+
+def hf_prefix(mine):
+    return NODE_DIR if mine else HF_PREFIX
+
+
+def hf_package(mine):
+    return hf_prefix(mine) / ("node_modules" if WIN else "lib/node_modules") / "hyperframes"
+
+
+def path_dirs(node, mine):
+    """Folders new terminal and Claude sessions need on PATH: our Node (when we installed it), or HyperFrames' own."""
+    if not node:
+        return []
+    return [Path(node).parent] if mine else [HF_PREFIX if WIN else HF_PREFIX / "bin"]
+
+
+HF_TEST = """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#111}
+#stage{position:relative;width:540px;height:960px;background:#111;overflow:hidden}
+#title{position:absolute;top:400px;width:100%;text-align:center;color:#fff;font:900 72px sans-serif;margin:0;animation:rise 1s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(60px)}to{opacity:1;transform:none}}
+</style></head><body>
+<div id="stage" data-composition-id="selftest" data-start="0" data-duration="1" data-width="540" data-height="960" data-fps="30">
+  <h1 id="title" class="clip" data-start="0" data-duration="1" data-track-index="0">READY</h1>
+</div>
+</body></html>
+"""
+
+
+def setup_hyperframes(node, mine, ff):
+    """HyperFrames renders HTML animation to MP4 (the promo video playbook). Pinned version, our FFmpeg."""
+    info = {"hyperframes": "", "hyperframes_version": ""}
+    if not node:
+        status("hyperframes", "-", False, "needs Node.js first")
+        return info
+    env = os.environ.copy()
+    env["PATH"] = os.pathsep.join([str(Path(node).parent)] + [str(d) for d in path_dirs(node, mine)] + [env.get("PATH", "")])
+    if ff.get("ffmpeg") and ff.get("ffprobe"):
+        env["HYPERFRAMES_FFMPEG_PATH"] = ff["ffmpeg"]
+        env["HYPERFRAMES_FFPROBE_PATH"] = ff["ffprobe"]
+    pkg = hf_package(mine)
+
+    def installed():
+        try:
+            return json.loads((pkg / "package.json").read_text())["version"]
+        except Exception:  # noqa: BLE001
+            return ""
+
+    if mine and not CHECK_ONLY:
+        # Our Node keeps its global packages in its own folder (Windows would use %APPDATA%\npm), so
+        # `npx hyperframes` finds the pinned version. This file is read only by the Node in the Reels folder.
+        npmrc = NODE_DIR / ("node_modules" if WIN else "lib/node_modules") / "npm" / "npmrc"
+        if npmrc.parent.exists() and f"prefix={NODE_DIR}" not in (npmrc.read_text() if npmrc.exists() else ""):
+            npmrc.write_text(f"prefix={NODE_DIR}\n", encoding="utf-8")
+    if installed() != HYPERFRAMES and not CHECK_ONLY:
+        npm = npm_cli(node)
+        if npm:
+            say(f"Installing HyperFrames {HYPERFRAMES} (the promo video renderer, about 70 MB, once) ...")
+            cmd = npm + ["install", "-g", f"hyperframes@{HYPERFRAMES}", "--prefix", hf_prefix(mine),
+                         "--no-fund", "--no-audit", "--loglevel=error"]
+            r = run(cmd, env=env, timeout=1200)
+            if r.returncode != 0:
+                say("  " + (r.stderr.strip().splitlines() or ["npm install failed"])[-1])
+    ver = installed()
+    if not ver:
+        status("hyperframes", "-", False, "did not install; run setup again")
+        return info
+    try:
+        rel = json.loads((pkg / "package.json").read_text())["bin"]
+        rel = rel if isinstance(rel, str) else rel.get("hyperframes") or next(iter(rel.values()))
+    except Exception:  # noqa: BLE001
+        rel = "dist/cli.js"
+    cli = [node, pkg / rel]
+    info.update(hyperframes=str(pkg / rel), hyperframes_version=ver)
+    if not CHECK_ONLY:
+        say("Fetching the Chrome that HyperFrames renders with (about 105 to 130 MB, once) ...")
+        r = run(cli + ["browser", "ensure"], env=env, timeout=1200)
+        if r.returncode != 0:
+            say("  " + ((r.stderr or r.stdout).strip().splitlines() or ["browser download failed"])[-1])
+    # Real test: render a 1 second 9:16 clip
+    proj = TOOLS / "hyperframes-selftest"
+    rmtree(proj)
+    proj.mkdir(parents=True)
+    (proj / "index.html").write_text(HF_TEST, encoding="utf-8")
+    out = TOOLS / "hyperframes-selftest.mp4"
+    out.unlink(missing_ok=True)
+    try:
+        r = run(cli + ["render", proj, "-o", out, "--quality", "draft", "--workers", "1", "--quiet"], env=env, timeout=900)
+        ok = r.returncode == 0 and out.exists() and out.stat().st_size > 1000
+        note = "" if ok else ((r.stderr or r.stdout).strip()[-160:] or "no video came out")
+    except subprocess.TimeoutExpired:
+        ok, note = False, "the test render took over 15 minutes"
+    status("hyperframes", ver, ok, note)
+    rmtree(proj)
+    out.unlink(missing_ok=True)
+    return info
+
+
+BLOCK_START = "# >>> reels plugin: Node.js and HyperFrames (added by /reels:setup) >>>"
+BLOCK_END = "# <<< reels plugin <<<"
+
+
+def shell_quote(s):
+    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + '"'
+
+
+def on_path(dirs):
+    here = {os.path.normcase(os.path.normpath(p)) for p in os.environ.get("PATH", "").split(os.pathsep) if p}
+    return all(os.path.normcase(os.path.normpath(str(d))) in here for d in dirs)
+
+
+def windows_shadow_node():
+    """Windows puts the all-users PATH before the user PATH. An older Node.js there hides ours in new sessions."""
+    if not WIN:
+        return None
+    try:
+        import winreg
+        key = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as k:
+            machine = winreg.QueryValueEx(k, "Path")[0]
+    except Exception:  # noqa: BLE001
+        return None
+    for d in machine.split(";"):
+        exe = Path(os.path.expandvars(d.strip())) / "node.exe" if d.strip() else None
+        if exe and exe.exists():
+            v = node_version(exe)
+            return (exe, v) if v and v < NODE_MIN else None
+    return None
+
+
+def persist_env(dirs, ff):
+    """So new terminal and Claude sessions can run node, npx and hyperframes. Returns what changed, for TOOLS.md."""
+    values = {}
+    if ff.get("ffmpeg") and ff.get("ffprobe"):
+        values = {"HYPERFRAMES_FFMPEG_PATH": ff["ffmpeg"], "HYPERFRAMES_FFPROBE_PATH": ff["ffprobe"]}
+    if CHECK_ONLY or not (dirs or values):
+        return []
+    changed = []
+    if WIN:
+        try:
+            import ctypes
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_READ | winreg.KEY_WRITE) as k:
+                try:
+                    cur, kind = winreg.QueryValueEx(k, "Path")
+                except FileNotFoundError:
+                    cur, kind = "", winreg.REG_EXPAND_SZ
+                parts = [p for p in cur.split(";") if p]
+                norm = {os.path.normcase(p.rstrip("\\")) for p in parts}
+                for d in reversed([str(d) for d in dirs]):
+                    if os.path.normcase(d.rstrip("\\")) not in norm:
+                        parts.insert(0, d)
+                if kind not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
+                    kind = winreg.REG_EXPAND_SZ
+                winreg.SetValueEx(k, "Path", 0, kind, ";".join(parts))
+                for name, val in values.items():
+                    winreg.SetValueEx(k, name, 0, winreg.REG_SZ, val)
+            res = ctypes.c_ulong()
+            ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 0x0002, 5000, ctypes.byref(res))
+            changed.append("your Windows user environment (PATH" + (" and the HyperFrames FFmpeg settings)" if values else ")"))
+        except Exception as e:  # noqa: BLE001
+            say(f"  Could not update the Windows user PATH: {e}")
+        return changed
+    lines = [BLOCK_START]
+    if dirs:
+        lines.append("export PATH=" + shell_quote(os.pathsep.join(str(d) for d in dirs)) + ':"$PATH"')
+    lines += [f"export {n}={shell_quote(v)}" for n, v in values.items()]
+    lines.append(BLOCK_END)
+    block = "\n".join(lines) + "\n"
+    home = Path.home()
+    if platform.system() == "Darwin":
+        files = [home / ".zprofile", home / ".zshrc"] + [f for f in (home / ".bash_profile",) if f.exists()]
+    else:
+        files = [f for f in (home / ".profile", home / ".bash_profile", home / ".bashrc", home / ".zshrc") if f.exists()] or [home / ".profile"]
+    pattern = re.compile(re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n?", re.S)
+    for f in files:
+        try:
+            text = f.read_text(encoding="utf-8") if f.exists() else ""
+            new = pattern.sub(lambda _m: block, text) if BLOCK_START in text else (text + ("\n" if text and not text.endswith("\n") else "") + block)
+            if new != text:
+                f.write_text(new, encoding="utf-8")
+            changed.append(str(f))
+        except Exception as e:  # noqa: BLE001
+            say(f"  Could not update {f}: {e}")
+    return changed
+
+
 # ---------------------------------------------------------------- tests
 TEST = r'''
 import json, sys, time
@@ -318,6 +635,9 @@ def write_tools_md(cfg):
         f"- Speech model (NVIDIA Parakeet, CC BY 4.0): `{cfg['parakeet']}`",
         f"- Fonts (Inter, SIL Open Font License): `{cfg['fonts']}`",
         f"- Behind-head captions (MediaPipe): {'on' if cfg['segmentation'] else 'off on this computer, captions go above the head'}",
+        f"- Node.js (for promo videos): `{cfg['node'] or 'missing'}`",
+        f"- HyperFrames {cfg['hyperframes_version'] or ''} (promo video renderer, Apache 2.0): `{cfg['hyperframes'] or 'missing'}`",
+        f"- Added to PATH for new sessions in: {', '.join(cfg['path_changed']) if cfg['path_changed'] else 'nothing changed'}",
         "",
         "Drop raw videos in `inbox/`. Finished reels land in `finished/`.",
     ]
@@ -331,6 +651,9 @@ def main():
     seg = setup_venv()
     parakeet = setup_parakeet()
     setup_fonts()
+    node, node_mine = setup_node()
+    hf = setup_hyperframes(node, node_mine, ff)
+    path_changed = persist_env(path_dirs(node, node_mine) if hf["hyperframes"] else [], ff)
     cfg = {
         "version": VERSION,
         "home": str(HOME),
@@ -341,11 +664,18 @@ def main():
         "fonts": str(FONTS),
         "segmentation": seg,
         "os": platform.system(),
+        "node": str(node or ""),
+        "node_path_dirs": [str(d) for d in path_dirs(node, node_mine)],
+        "hyperframes": hf["hyperframes"],
+        "hyperframes_version": hf["hyperframes_version"],
+        "path_changed": path_changed,
     }
     if CHECK_ONLY:
         old = TOOLS / "tools.json"
         if old.exists():
-            cfg["segmentation"] = json.loads(old.read_text()).get("segmentation", seg)
+            prev = json.loads(old.read_text())
+            cfg["segmentation"] = prev.get("segmentation", seg)
+            cfg["path_changed"] = prev.get("path_changed", [])
     cfg_path = TOOLS / "tools.json"
     cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
     run_tests(str(cfg_path), ff)
@@ -359,6 +689,16 @@ def main():
     if failed:
         say("NOT READY  failed: " + ", ".join(failed) + ". Fix the lines above, then run setup again.")
         sys.exit(1)
+    if any(t in ("node", "hyperframes") and s == "FAIL" for t, _, s, _ in results):
+        say("NOTE  HyperFrames is not ready, so promo videos cannot render yet. Reel editing works. Fix the node and hyperframes lines above, then run setup again.")
+    elif node_mine and windows_shadow_node():
+        exe, v = windows_shadow_node()
+        say(f"NOTE  An older Node.js (v{'.'.join(map(str, v))}, {exe.parent}) comes first for every account on this computer, "
+            "so new sessions find it before the one in the Reels folder. Promo videos still render through the plugin. "
+            "Update Node.js from nodejs.org so the HyperFrames skills can use npx.")
+    elif path_changed and not on_path(path_dirs(node, node_mine)):
+        # Only when the session that ran setup cannot see them yet (first run, or Claude not reopened)
+        say("NOTE  Node.js and HyperFrames were added for new sessions. Quit and reopen Claude so it can find them.")
     say(f"READY  Reels folder: {HOME}  (drop raw videos in {HOME / 'inbox'})")
     say("Credits: the Reels plugin by Kenny Jahng for The Builder Collective (https://www.thebuildercollective.ai). "
         "Speech recognition by NVIDIA Parakeet (CC BY 4.0) through sherpa-onnx; captions set in Inter.")

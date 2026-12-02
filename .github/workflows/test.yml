@@ -7,9 +7,12 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       REELS_HOME: ${{ github.workspace }}/ReelsTest
+      # Skip the runner's own Node.js so setup installs ours, the path most attendees take
+      REELS_OWN_NODE: "1"
+      HYPERFRAMES_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Setup (Mac and Linux)
@@ -24,3 +27,36 @@ jobs:
         run: |
           PY=$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['REELS_HOME'],'.tools','tools.json')))['python'])" 2>/dev/null || python -c "import json,os;print(json.load(open(os.path.join(os.environ['REELS_HOME'],'.tools','tools.json')))['python'])")
           "$PY" tests/smoke.py
+      - name: A new session finds Node.js and HyperFrames (Mac and Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          PIN=$(sed -n 's/^HYPERFRAMES = "\([^"]*\)".*/\1/p' plugins/reels/skills/reels/setup/setup.py)
+          SH=$([ "$RUNNER_OS" = macOS ] && echo zsh || echo bash)
+          env -i HOME="$HOME" USER="$USER" TERM=dumb PIN="$PIN" HYPERFRAMES_NO_TELEMETRY=1 "$SH" -lic '
+            set -e
+            NODE=$(command -v node); echo "node: $NODE"
+            case "$NODE" in *ReelsTest*) ;; *) echo "FAIL: node is not the copy in the Reels folder"; exit 1;; esac
+            node --version
+            V=$(hyperframes --version | tail -1); echo "hyperframes: $V"; [ "$V" = "$PIN" ]
+            V=$(npx --yes hyperframes --version | tail -1); echo "npx hyperframes: $V"; [ "$V" = "$PIN" ]
+            [ -x "$HYPERFRAMES_FFMPEG_PATH" ] && [ -x "$HYPERFRAMES_FFPROBE_PATH" ]
+            echo "NEW SESSION OK"'
+      - name: A new session finds Node.js and HyperFrames (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $pin = (Select-String -Path plugins\reels\skills\reels\setup\setup.py -Pattern '^HYPERFRAMES = "([^"]+)"').Matches[0].Groups[1].Value
+          # Build PATH the way a new Windows session does (all users first, then the user), minus the runner's own Node.js
+          $machine = ([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path ([Environment]::ExpandEnvironmentVariables($_)) 'node.exe')) }) -join ';'
+          $env:Path = $machine + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          foreach ($n in 'HYPERFRAMES_FFMPEG_PATH', 'HYPERFRAMES_FFPROBE_PATH') { Set-Item "env:$n" ([Environment]::GetEnvironmentVariable($n, 'User')) }
+          $node = (Get-Command node).Source; "node: $node"
+          if ($node -notlike '*ReelsTest*') { throw 'node is not the copy in the Reels folder' }
+          node --version
+          $v = (hyperframes --version | Select-Object -Last 1).Trim(); "hyperframes: $v"
+          if ($v -ne $pin) { throw "hyperframes $v, expected $pin" }
+          $v = (npx --yes hyperframes --version | Select-Object -Last 1).Trim(); "npx hyperframes: $v"
+          if ($v -ne $pin) { throw "npx hyperframes $v, expected $pin" }
+          if (-not (Test-Path $env:HYPERFRAMES_FFMPEG_PATH) -or -not (Test-Path $env:HYPERFRAMES_FFPROBE_PATH)) { throw 'HyperFrames FFmpeg settings missing' }
+          'NEW SESSION OK'
