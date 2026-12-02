@@ -47,9 +47,17 @@ jobs:
         shell: pwsh
         run: |
           $pin = (Select-String -Path plugins\reels\skills\reels\setup\setup.py -Pattern '^HYPERFRAMES = "([^"]+)"').Matches[0].Groups[1].Value
-          # Build PATH the way a new Windows session does (all users first, then the user), minus the runner's own Node.js
-          $machine = ([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path ([Environment]::ExpandEnvironmentVariables($_)) 'node.exe')) }) -join ';'
+          # What the runner brings that an attendee's computer does not
+          'runner npx: ' + ((Get-Command npx -All -ErrorAction SilentlyContinue).Source -join ', ')
+          Get-ChildItem env: | Where-Object Name -like 'npm_config*' | ForEach-Object { 'runner env: ' + $_.Name + '=' + $_.Value }
+          if (Test-Path "$HOME\.npmrc") { 'runner user .npmrc: ' + ((Get-Content "$HOME\.npmrc") -join ' | ') }
+          # Build PATH the way a new Windows session does (all users first, then the user), minus the runner's own Node.js and npm
+          $machine = ([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path ([Environment]::ExpandEnvironmentVariables($_)) 'node.exe')) -and -not (Test-Path (Join-Path ([Environment]::ExpandEnvironmentVariables($_)) 'npx.cmd')) }) -join ';'
           $env:Path = $machine + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Get-ChildItem env: | Where-Object Name -like 'npm_config*' | ForEach-Object { Remove-Item "env:$($_.Name)" }
+          if (Test-Path "$HOME\.npmrc") { Rename-Item "$HOME\.npmrc" "$HOME\.npmrc.runner" }
+          'npx: ' + ((Get-Command npx -All).Source -join ', ')
+          'npm prefix: ' + (npm config get prefix)
           foreach ($n in 'HYPERFRAMES_FFMPEG_PATH', 'HYPERFRAMES_FFPROBE_PATH') { Set-Item "env:$n" ([Environment]::GetEnvironmentVariable($n, 'User')) }
           $node = (Get-Command node).Source; "node: $node"
           if ($node -notlike '*ReelsTest*') { throw 'node is not the copy in the Reels folder' }
