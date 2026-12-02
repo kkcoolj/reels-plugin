@@ -2,18 +2,25 @@
 
 Drop a raw phone video in your Reels inbox, type `/reels:edit`, and get a captioned vertical reel. You approve a storyboard before anything renders.
 
-Made by Kenny Jahng for The Builder Collective, a community for founders and operators putting AI to work. Built for Content Engine Day, Playbook 06. Learn more at https://www.thebuildercollective.ai.
+Made by Kenny Jahng for The Builder Collective, a community for founders and operators putting AI to work. Built for Content Engine Day, Playbook 07. Learn more at https://www.thebuildercollective.ai.
 
 ## Install
 
-In the Code tab of the Claude desktop app (Mac or Windows):
+In the Claude desktop app (Mac or Windows):
 
-```
-/plugin marketplace add kkcoolj/reels-plugin
-/plugin install reels@content-engine
-```
+1. In the left sidebar, click **Plugins**. (Some versions show **Customize**: click it, then **Plugins**.)
+2. Click **Add**, then **Add marketplace**, type `kkcoolj/reels-plugin` and confirm.
+3. Find **reels** in the plugin list and add it.
+4. Click **Code** at the top, check that the row under the message box says **Local**, and pick a folder such as Documents.
+5. Type `/reels:setup` and click **Allow** when Claude asks to run setup. It ends with a READY line.
 
-Then type `/reels:setup`. The first run downloads about 1.2 GB, uses about 3 GB of disk, and takes 5 to 15 minutes. The editing tools, Node.js and HyperFrames install inside your Reels folder. Two things go outside it: HyperFrames keeps its copy of Chrome in its own cache folder, and HeyGen's HyperFrames skills go in your Claude skills folder. Setup also adds Node.js and HyperFrames to your PATH (a marked block in your shell profile on a Mac, your user PATH on Windows) so new Claude sessions can find them. Quit and reopen Claude if setup asks you to.
+If adding the marketplace fails, download [reels-plugin.zip](https://github.com/kkcoolj/reels-plugin/raw/main/dist/reels-plugin.zip) and choose **Plugins > Add > Upload plugin** instead. Run every Reels command in the Code tab.
+
+In Claude Code in a terminal, use `/plugin marketplace add kkcoolj/reels-plugin`, then `/plugin install reels@content-engine`, then `/reels:setup`.
+
+After a change to `plugins/reels`, run `python3 scripts/build_zip.py` so the upload file matches.
+
+About setup: the first run downloads about 1.2 GB, uses about 3 GB of disk, and takes 5 to 15 minutes. The editing tools, Node.js and HyperFrames install inside your Reels folder. Two things go outside it: HyperFrames keeps its copy of Chrome in its own cache folder, and HeyGen's HyperFrames skills go in your Claude skills folder. Setup also adds Node.js and HyperFrames to your PATH (a marked block in your shell profile on a Mac, your user PATH on Windows) so new Claude sessions can find them. Quit and reopen Claude if setup asks you to.
 
 ## Use
 
